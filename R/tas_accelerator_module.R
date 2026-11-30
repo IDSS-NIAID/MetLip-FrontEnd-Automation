@@ -8,13 +8,15 @@
 #' @importFrom shinyjs hidden
 tas_accelerator_ui <- function(id) {
   ns <- shiny::NS(id)
+  # Update manually when releasing a new TAS Accelerator version.
+  version <- "5.1.0"
   htmltools::attachDependencies(
     shinydashboard::tabItem(tabName = "acquired_tab",
       shiny::div(class = "tas-accelerator",
         shiny::div(class = "tas-header",
-          shiny::h1("TAS Accelerator"),
+          shiny::h1("Technology Accessioning System (TAS) Accelerator"),
           shiny::p("Retrieve submitted samples, generate acquired sample names, then review and send them to TAS."),
-          shiny::span(class = "tas-eyebrow", "Technology Accessioning System")),
+          shiny::span(class = "tas-version", paste0("v", version))),
         shiny::tags$ol(class = "tas-workflow", `aria-label` = "TAS workflow",
           shiny::tags$li("Find request"), shiny::tags$li("Add methods"),
           shiny::tags$li("Review samples"), shiny::tags$li("Send to TAS")),
@@ -54,7 +56,7 @@ tas_accelerator_ui <- function(id) {
           shiny::div(role = "status", `aria-live` = "polite", shiny::uiOutput(ns("upload_status")))))
       )
     ),
-    htmltools::htmlDependency(name = "tas-accelerator", version = "1.0.0",
+    htmltools::htmlDependency(name = "tas-accelerator", version = version,
       src = c(file = system.file("tas", "www", package = "MetLipAutomation", mustWork = TRUE)),
       stylesheet = "tas_accelerator.css", all_files = FALSE)
   )
