@@ -13,7 +13,7 @@
 .tas-accelerator .tas-header h1 {font-size: 28px; font-weight: 650; margin: 0 0 8px; letter-spacing: -.5px;}
 .tas-accelerator .tas-header p,
 .tas-accelerator .tas-description {color: #56687c; line-height: 1.5;}
-.tas-accelerator .tas-eyebrow {display: inline-block; padding: 3px 8px; border-radius: 4px; background: #e6eef3; color: #56687c; font-size: 12px;}
+.tas-accelerator .tas-version {display: inline-block; padding: 3px 8px; border-radius: 4px; background: #e6eef3; color: #56687c; font-size: 12px;}
 .tas-accelerator .tas-workflow {display: flex; flex-wrap: wrap; gap: 8px; list-style: none; counter-reset: tas-step; padding: 0; margin: 0 0 24px;}
 .tas-accelerator .tas-workflow li {display: flex; align-items: center; gap: 8px; background: #edf6f8; border: 1px solid #d8eaee; border-radius: 6px; padding: 8px 12px; font-size: 13px; color: #176d80;}
 .tas-accelerator .tas-workflow li::before {counter-increment: tas-step; content: counter(tas-step); font-weight: 650;}
