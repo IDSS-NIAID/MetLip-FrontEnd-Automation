@@ -1,0 +1,53 @@
+/* An Update to Match TAS Accelerator with MetLip Processing Styling. */
+.tas-accelerator {
+  container-type: inline-size;
+  max-width: 1600px;
+  width: 100%;
+  min-width: 0;
+  padding: 24px 30px;
+  background: #f4f7fa;
+  color: #203248;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.tas-accelerator .tas-header {margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #dce5ec;}
+.tas-accelerator .tas-header h1 {font-size: 28px; font-weight: 650; margin: 0 0 8px; letter-spacing: -.5px;}
+.tas-accelerator .tas-header p,
+.tas-accelerator .tas-description {color: #56687c; line-height: 1.5;}
+.tas-accelerator .tas-eyebrow {display: inline-block; padding: 3px 8px; border-radius: 4px; background: #e6eef3; color: #56687c; font-size: 12px;}
+.tas-accelerator .tas-workflow {display: flex; flex-wrap: wrap; gap: 8px; list-style: none; counter-reset: tas-step; padding: 0; margin: 0 0 24px;}
+.tas-accelerator .tas-workflow li {display: flex; align-items: center; gap: 8px; background: #edf6f8; border: 1px solid #d8eaee; border-radius: 6px; padding: 8px 12px; font-size: 13px; color: #176d80;}
+.tas-accelerator .tas-workflow li::before {counter-increment: tas-step; content: counter(tas-step); font-weight: 650;}
+.tas-accelerator .tas-panel {min-width: 0; margin-bottom: 20px; padding: 22px; background: #fff; border: 1px solid #dce5ec; border-radius: 10px;}
+.tas-accelerator .tas-panel h2 {font-size: 18px; font-weight: 650; margin: 0 0 10px; line-height: 1.4;}
+.tas-accelerator .tas-panel h3 {font-size: 14px; font-weight: 650; margin: 0 0 12px; line-height: 1.4;}
+.tas-accelerator .tas-description {margin: 0 0 18px;}
+.tas-accelerator .tas-input-row {display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px;}
+.tas-accelerator .tas-input-row .shiny-input-container {flex: 1 1 260px; max-width: 560px; min-width: 0; margin: 0;}
+.tas-accelerator .form-control {width: 100%; max-width: 100%; border-color: #c7d5df; border-radius: 6px; box-shadow: none;}
+.tas-accelerator .form-control:focus {border-color: #176d80; box-shadow: 0 0 0 2px rgba(23,109,128,.15);}
+.tas-accelerator .btn {min-height: 34px; padding: 6px 14px; border-radius: 6px; white-space: normal;}
+.tas-accelerator .btn-primary {background: #176d80; border-color: #176d80;}
+.tas-accelerator .btn-primary:hover,
+.tas-accelerator .btn-primary:focus {background: #125868; border-color: #125868;}
+.tas-accelerator .btn:focus-visible,
+.tas-accelerator .remove-btn:focus-visible {outline: 2px solid #176d80; outline-offset: 3px;}
+.tas-accelerator .tas-methods {margin: 20px 0; padding: 16px; background: #f4f7fa; border-radius: 8px; overflow-wrap: anywhere;}
+.tas-accelerator .tas-methods em {color: #56687c; font-style: normal;}
+.tas-accelerator .method-badge {margin: 0 8px 8px 0; padding: 6px 10px; background: #edf6f8; border: 1px solid #d8eaee; border-radius: 6px; color: #176d80; font-weight: 600; max-width: 100%;}
+.tas-accelerator .method-badge .remove-btn {color: #176d80; padding: 3px; margin-left: 8px;}
+.tas-accelerator .method-badge .remove-btn:hover {color: #b33b44;}
+.tas-accelerator .tas-actions {display: flex; flex-wrap: wrap; gap: 12px;}
+.tas-accelerator .status-msg {margin: 16px 0 0; padding: 12px 16px; border-left: 4px solid #176d80; background: #edf6f8; color: #203248; font-size: 14px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere;}
+.tas-accelerator .status-msg.success {border-color: #28644e; background: #e6f3ee; color: #28644e;}
+.tas-accelerator .status-msg.error {border-color: #b33b44; background: #fff0f1; color: #b33b44; white-space: pre-wrap;}
+.tas-accelerator .dataTables_wrapper {font-size: 13px; min-width: 0;}
+.tas-accelerator .dataTables_wrapper .form-control {display: inline-block; width: auto;}
+@container (max-width: 600px) {
+  .tas-accelerator .tas-input-row {align-items: stretch; flex-direction: column;}
+  .tas-accelerator .tas-input-row .shiny-input-container {flex: auto; max-width: none; width: 100%;}
+  .tas-accelerator .tas-actions {flex-direction: column;}
+}
+@media (max-width: 767px) {
+  .tas-accelerator {padding: 16px;}
+  .tas-accelerator .tas-panel {padding: 16px;}
+}
