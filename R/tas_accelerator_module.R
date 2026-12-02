@@ -145,7 +145,7 @@ tas_accelerator_server <- function(id, app_state, tas_client = MetLipAutomation:
     }
   })
   
-  output$table_title <- renderUI({
+  output$table_title <- shiny::renderText({
     if (!is.null(rv$df_confirmed))     "Confirmed Acquired Samples"
     else if (!is.null(rv$df_generated)) "Generated Acquired Sample Names"
     else                                "Submitted Samples"

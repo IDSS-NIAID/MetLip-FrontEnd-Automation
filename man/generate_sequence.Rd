@@ -20,7 +20,9 @@ generate_sequence(
   qc_position_override = NULL,
   blank_plate_override = NULL,
   blank_position_override = NULL,
-  output_dir = getwd()
+  output_dir = getwd(),
+  injection_order_file = NULL,
+  sample_metadata = NULL
 )
 }
 \arguments{
@@ -55,9 +57,13 @@ generate_sequence(
 \item{blank_position_override}{Optional. Override the blank vial position.}
 
 \item{output_dir}{Directory to write CSV files to. Defaults to getwd(); on Posit Connect use tempdir().}
+
+\item{injection_order_file}{Optional path for a combined injection-order CSV. IO restarts for each sequence file.}
+
+\item{sample_metadata}{Optional full acquisition-level metadata for the injection-order export, matched by acquired sample ID.}
 }
 \value{
-(Invisibly) a character vector of file paths written.
+(Invisibly) a character vector of instrument sequence file paths written. The optional companion export is not included in this vector.
 }
 \description{
 This function generates a randomized mass spec sequence, inserting QC and BLANK samples at specified intervals.

@@ -18,7 +18,9 @@
 #' @param blank_plate_override Optional. Override the blank plate number.
 #' @param blank_position_override Optional. Override the blank vial position.
 #' @param output_dir Directory to write CSV files to. Defaults to getwd(); on Posit Connect use tempdir().
-#' @return (Invisibly) a character vector of file paths written.
+#' @param injection_order_file Optional path for a combined injection-order CSV. IO restarts for each sequence file.
+#' @param sample_metadata Optional full acquisition-level metadata for the injection-order export, matched by acquired sample ID.
+#' @return (Invisibly) a character vector of instrument sequence file paths written. The optional companion export is not included in this vector.
 #' @export
 #' @importFrom dplyr arrange bind_rows filter mutate n rename select slice tibble ungroup row_number desc across all_of distinct left_join
 #' @importFrom magrittr %>%
@@ -38,7 +40,9 @@ generate_sequence <- function(plate_loading, qc_plate_data, blank_plate_data,
                               qc_position_override    = NULL,
                               blank_plate_override    = NULL,
                               blank_position_override = NULL,
-                              output_dir = getwd()) {
+                              output_dir = getwd(),
+                              injection_order_file = NULL,
+                              sample_metadata = NULL) {
   
 
   # seed will be set per batch from inside the loop, so every
@@ -60,6 +64,7 @@ generate_sequence <- function(plate_loading, qc_plate_data, blank_plate_data,
   # ensure output dir exists & init collector
   if (!dir.exists(output_dir)) dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
   written_paths <- character(0)
+  injection_orders <- list()
   
   
   # Iterate over unique MS methods in plate_loading
@@ -103,6 +108,8 @@ generate_sequence <- function(plate_loading, qc_plate_data, blank_plate_data,
         
         # Skip empty combinations
         if (nrow(batch_samples) == 0) next
+        batch_samples$.sequence_injection_type <- "Sample"
+        batch_samples$.sequence_injection_counter <- NA_integer_
         
         # Independent, reproducible randomization for each method x matrix x batch,
         set.seed(base_seed +
@@ -217,7 +224,9 @@ generate_sequence <- function(plate_loading, qc_plate_data, blank_plate_data,
             Batch = batch,
             Plate = qc_plate,
             Position = qc_position,
-            Injection_vol = injection_vol
+            Injection_vol = injection_vol,
+            .sequence_injection_type = "QC",
+            .sequence_injection_counter = as.integer(qc_counter)
           )
         }
         make_blank_row <- function() {
@@ -231,7 +240,9 @@ generate_sequence <- function(plate_loading, qc_plate_data, blank_plate_data,
             Batch = batch,
             Plate = blank_plate,
             Position = blank_position,
-            Injection_vol = injection_vol
+            Injection_vol = injection_vol,
+            .sequence_injection_type = "Blank",
+            .sequence_injection_counter = as.integer(blank_counter)
           )
         }
     
@@ -301,6 +312,11 @@ generate_sequence <- function(plate_loading, qc_plate_data, blank_plate_data,
         fname <- paste(Sys.Date(), project_id, ms_method, mtx, "Batch", batch,
                        "Sequence.csv", sep = "_")
         fpath <- file.path(output_dir, fname)
+        if (!is.null(injection_order_file)) {
+          injection_orders[[length(injection_orders) + 1L]] <- sequence_injection_order(
+            full_sequence, out_isl, fname, sample_metadata
+          )
+        }
         utils::write.csv(out_isl, fpath, row.names = FALSE)
         written_paths <- c(written_paths, fpath)
         
@@ -308,5 +324,8 @@ generate_sequence <- function(plate_loading, qc_plate_data, blank_plate_data,
     }   # end for matrix
   }     # end for method
   
+  if (!is.null(injection_order_file) && length(injection_orders) > 0L) {
+    utils::write.csv(dplyr::bind_rows(injection_orders), injection_order_file, row.names = FALSE, na = "")
+  }
   invisible(written_paths)
 }  

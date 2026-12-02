@@ -1,184 +1,127 @@
 #' sequence_generator_ui
 #' UI elements for the sequence generator tab
-#' 
+#'
 #' @param id NS session id
-#' 
+#'
 #' @return Shiny UI element
 #' @importFrom shiny actionButton br checkboxInput column downloadButton fileInput fluidRow h4 icon numericInput p radioButtons selectInput strong textInput uiOutput
 #' @importFrom shinydashboard box tabItem
 #' @importFrom DT DTOutput
 sequence_generator_ui <- function(id) {
   ns <- shiny::NS(id)
-      tabItem(tabName = "plate_tab",
-              
-              # Data source
-              fluidRow(box(
-                title = "Data Source", width = 12,
-                radioButtons(ns("data_source"), "Choose data source:",
-                             choices = c("Use acquired samples directly from the TAS Accelerator tab" = "tas",
-                                         "Upload Excel file" = "upload"),
-                             selected = "tas", inline = TRUE),
-                shinyjs::hidden(div(id = ns("upload_panel"),
-                                    fileInput(ns("plate_file_input"), "Upload Acquired Samples Excel:",
-                                              accept = c(".xlsx", ".xls")),
-                                    tags$p(tags$strong("Note:"),
-                                           " if the Acquired Sample ID column header contains ",
-                                           tags$code("(blank if new)"),
-                                           ", it will be removed automatically during upload.",
-                                           style = "color: #dd4b39; font-size: 13px; margin-top: -8px;"),
-                                    tags$p(tags$strong("Note:"),
-                                           " keep the ", tags$code("Notes"),
-                                           " column in your parsed file. The column is required for plate generation.",
-                                           style = "color: #dd4b39; font-size: 13px; margin-top: -8px;")
-                )),
-                uiOutput(ns("plate_project_id_ui")),
-                br(),
-                actionButton(ns("load_source_btn"), "Load Data",
-                             icon = icon("upload"), class = "btn-primary"),
-                br(), br(),
-                uiOutput(ns("source_status"))
-              )),
-              
-              # Reference table: acquired samples
-              shinyjs::hidden(div(id = ns("reference_section"),
-                                  fluidRow(box(
-                                    title = "Acquired Samples", width = 12,
-                                    p("When assigning multiple sample types",
-                                      "click the first and last samples of each range."),
-                                    DTOutput(ns("reference_table"))
-                                  ))
-              )),
-              
-              # Matrix assignment
-              shinyjs::hidden(div(id = ns("matrix_section"),
-                                  fluidRow(box(
-                                    title = "Sample Matrix Assignment", width = 12,
-                                    
-                                    checkboxInput(ns("multi_matrix"),
-                                                  "This project contains multiple sample types",
-                                                  value = FALSE),
-                                    
-                                    shinyjs::hidden(div(id = ns("multi_matrix_panel"),
-                                                        p("Type a matrix, click ", strong("Select Sample Range"),
-                                                          ", then click the first and last samples in the table above."),
-                                                        fluidRow(
-                                                          column(3, textInput(ns("new_matrix"), "Matrix Name:",
-                                                                              placeholder = "type here")),
-                                                          column(3, br(), actionButton(ns("reset_selection_btn"), "Select Sample Range",
-                                                                                       class = "btn-info btn-block")),
-                                                          column(3, textInput(ns("new_first_id"), "First Submitted Sample ID:",
-                                                                              placeholder = "click a row")),
-                                                          column(3, textInput(ns("new_last_id"), "Last Submitted Sample ID:",
-                                                                              placeholder = "click a row"))
-                                                        ),
-                                                        uiOutput(ns("selection_status")),
-                                                        fluidRow(
-                                                          column(3, actionButton(ns("add_matrix_btn"), "Add Range",
-                                                                                 icon = icon("plus"),
-                                                                                 class = "btn-success btn-block"))
-                                                        ),
-                                                        br(),
-                                                        uiOutput(ns("matrix_assignments_ui")),
-                                                        br()
-                                    )),
-                                    
-                                    shinyjs::hidden(div(id = ns("single_matrix_panel"),
-                                                        textInput(ns("single_matrix_name"), "Matrix Name:",
-                                                                  placeholder = "type here")
-                                    )),
-                                    
-                                    br(),
-                                    actionButton(ns("validate_btn"), "Validate & Preview",
-                                                  class = "btn-primary")
-                                  ))
-              )),
-              
-              # Validated preview
-              shinyjs::hidden(div(id = ns("validation_section"),
-                                  fluidRow(box(
-                                    title = "Validated Data Preview", width = 12,
-                                    uiOutput(ns("validation_status")),
-                                    DTOutput(ns("validated_table")),
-                                    br(),
-                                    h4("Randomization Grouping"),
-                                    checkboxInput(ns("no_randomize"),
-                                                  "No Randomization",
-                                                  value = FALSE),
-                                    div(id = ns("grouping_controls"),
-                                        p("Select column(s) to randomize within.",
-                                          "Leave all unchecked for default randomization of all samples per plate."),
-                                        uiOutput(ns("group_cols_ui"))
-                                    ),
-                                    
-                                    # Level ordering (draggable tiles)
-                                    br(),
-                                    h4("Group Level Order (optional)"),
-                                    p("For each checked variable below, drag the level tiles into the",
-                                      "order you want groups to run. Groups run in that fixed order and",
-                                      "samples are randomized within each group.",
-                                      strong("Save Order"), " to apply. Any variable you don't save keeps",
-                                      "random group order."),
-                                    uiOutput(ns("level_order_ui")),
-                                    uiOutput(ns("level_order_status")),
-                                    
-                                    
-                                    br(),
-                                    actionButton(ns("generate_plate_btn"), "Generate Plate Meta Data",
-                                                 icon = icon("th"), class = "btn-warning")
-                                  ))
-              )),
-              
-              # Plate data + sequence generation
-              shinyjs::hidden(div(id = ns("plate_section"),
-                                  fluidRow(box(
-                                    title = "Plate Loading Data", width = 12,
-                                    selectInput(ns("plate_matrix_select"), "View Matrix:", choices = NULL),
-                                    DTOutput(ns("plate_table")),
-                                    br(),
-                                    h4("LC and MS methods formated for SciexOS"),
-                                    p("Enter the specific LC Method",
-                                      "and the MS Method names."),
-                                    uiOutput(ns("lc_inputs_ui")),
-                                    br(),
-                                    h4("QC & Blank Positions"),
-                                    p("Positions for the QC and blank vials."),
-                                    fluidRow(
-                                      column(3, numericInput(ns("qc_plate"), "QC Plate:",
-                                                             value = 3, min = 1, step = 1)),
-                                      column(3, numericInput(ns("qc_vial"), "QC Vial Position:",
-                                                             value = 53, min = 1, step = 1)),
-                                      column(3, numericInput(ns("blank_plate"), "Blank Plate:",
-                                                             value = 3, min = 1, step = 1)),
-                                      column(3, numericInput(ns("blank_vial"), "Blank Vial Position:",
-                                                             value = 54, min = 1, step = 1))
-                                    ),
-                                    fluidRow(
-                                      column(4, numericInput(ns("qc_blank_interval"),
-                                                             "Insert QC and Blank every N samples:",
-                                                             value = 10, min = 1, step = 1))
-                                    ),
-                                    br(),
-                                    fluidRow(
-                                      column(4, numericInput(ns("injection_vol"), "Injection Volume (\u03bcL):",
-                                                             value = 5, min = 2, max = 20, step = 0.5)),
-                                      column(4, br(), actionButton(ns("generate_seq_btn"), "Generate Sequence",
-                                                                   icon = icon("coffee"), class = "btn-warning")),
-                                      column(4, br(), uiOutput(ns("sequence_status")))
-                                    )
-                                  ))
-              )),
-              
-              # Download
-              shinyjs::hidden(div(id = ns("download_section"),
-                                  fluidRow(box(
-                                    title = "Download", width = 12,
-                                    p("Downloads a ZIP containing plate loading data (CSV and Excel)",
-                                      "and sequence files (CSV)."),
-                                    downloadButton(ns("download_all_zip"), "Download",
-                                                   icon = icon("download"), class = "btn-primary")
-                                  ))
-              ))
+  version <- "5.0.0"
+  panel <- function(id, title, ...) {
+    shiny::tags$section(id = ns(id), class = "sequence-panel",
+      `aria-labelledby` = ns(paste0(id, "_heading")),
+      shiny::h2(id = ns(paste0(id, "_heading")), title), ...)
+  }
+  status <- function(id) {
+    shiny::div(role = "status", `aria-live` = "polite", shiny::uiOutput(ns(id)))
+  }
+
+  htmltools::attachDependencies(
+    shinydashboard::tabItem(tabName = "plate_tab",
+      shiny::div(class = "sequence-generator",
+        shiny::div(class = "sequence-header",
+          shiny::h1("Sequence Generator"),
+          shiny::p("Prepare acquired samples, assign matrices, and generate plate loading data and SciexOS sequences."),
+          shiny::span(class = "sequence-version", paste0("v", version))),
+        shiny::tags$ol(class = "sequence-workflow", `aria-label` = "Sequence generation workflow",
+          shiny::tags$li("Load samples"), shiny::tags$li("Assign matrices"),
+          shiny::tags$li("Review & randomize"), shiny::tags$li("Configure sequences"),
+          shiny::tags$li("Download files")),
+
+        panel("source_section", "1. Load samples",
+          shiny::p(class = "sequence-description", "Use the confirmed workbook from TAS Accelerator or upload an acquired-samples workbook."),
+          shiny::radioButtons(ns("data_source"), "Data source",
+            choices = c("Use confirmed samples from TAS Accelerator" = "tas", "Upload Excel file" = "upload"),
+            selected = "tas", width = "100%"),
+          shinyjs::hidden(shiny::div(id = ns("upload_panel"), class = "sequence-subpanel",
+            shiny::fileInput(ns("plate_file_input"), "Acquired samples workbook", accept = c(".xlsx", ".xls")),
+            shiny::div(class = "sequence-note",
+              shiny::p("Include the submitted sample ID, Acquired Sample ID, Acquired Sample Name, and Notes columns."),
+              shiny::p("Keep the ", shiny::tags$code("Notes"), " column for plate generation. The suffix ",
+                shiny::tags$code("(blank if new)"), " is removed from column headers automatically.")))),
+          shiny::uiOutput(ns("plate_project_id_ui")),
+          shiny::div(class = "sequence-actions",
+            shiny::actionButton(ns("load_source_btn"), "Load data", icon = shiny::icon("upload"), class = "btn-primary")),
+          status("source_status")),
+
+        shinyjs::hidden(panel("reference_section", "Submitted samples for matrix assignment",
+          shiny::p(class = "sequence-description", "Each submitted sample appears once, with available metadata. Matrix assignments apply to every MS method for that sample."),
+          shiny::p(class = "sequence-description", "Select the first and last samples of a range in original workbook order. Ranges include all samples between those IDs, including samples on other pages or hidden by a search. Differing metadata values are separated by |."),
+          DT::DTOutput(ns("reference_table")))),
+
+        shinyjs::hidden(panel("matrix_section", "2. Assign sample matrices",
+          shiny::p(class = "sequence-description", "Apply one matrix to all samples, or assign a matrix to each sample range."),
+          shiny::checkboxInput(ns("multi_matrix"), "This project contains multiple sample matrices", value = FALSE),
+          shinyjs::hidden(shiny::div(id = ns("multi_matrix_panel"), class = "sequence-subpanel",
+            shiny::p(class = "sequence-description", "Enter a matrix, choose Select sample range, then click the first and last samples in the table above."),
+            shiny::div(class = "sequence-input-row",
+              shiny::textInput(ns("new_matrix"), "Matrix name", placeholder = "e.g. Plasma"),
+              shiny::actionButton(ns("reset_selection_btn"), "Select sample range", icon = shiny::icon("mouse-pointer"))),
+            shiny::div(class = "sequence-grid",
+              shiny::textInput(ns("new_first_id"), "First submitted sample ID", placeholder = "Select a row above"),
+              shiny::textInput(ns("new_last_id"), "Last submitted sample ID", placeholder = "Select a row above")),
+            status("selection_status"),
+            shiny::div(class = "sequence-actions",
+              shiny::actionButton(ns("add_matrix_btn"), "Add range", icon = shiny::icon("plus"))),
+            shiny::h3("Assigned ranges"),
+            shiny::div(class = "sequence-range-table", shiny::uiOutput(ns("matrix_assignments_ui"))))),
+          shinyjs::hidden(shiny::div(id = ns("single_matrix_panel"),
+            shiny::textInput(ns("single_matrix_name"), "Matrix name", placeholder = "e.g. Plasma"))),
+          shiny::div(class = "sequence-actions",
+            shiny::actionButton(ns("validate_btn"), "Validate & preview", icon = shiny::icon("check"), class = "btn-primary")))),
+
+        shinyjs::hidden(panel("validation_section", "3. Review & randomize",
+          shiny::p(class = "sequence-description", "Review the validated samples, then choose how samples and groups will be ordered in the sequence."),
+          status("validation_status"), DT::DTOutput(ns("validated_table")),
+          shiny::div(class = "sequence-subpanel",
+            shiny::h3("Randomization"),
+            shiny::checkboxInput(ns("no_randomize"), "No randomization (preserve plate loading order)", value = FALSE),
+            shiny::div(id = ns("grouping_controls"),
+              shiny::p(class = "sequence-description", "Select columns to group samples for randomization. Leave all unchecked to randomize all samples on each plate."),
+              shiny::uiOutput(ns("group_cols_ui"))),
+            shiny::div(id = ns("level_order_section"), class = "sequence-level-order",
+              shiny::h3("Group level order (optional)"),
+              shiny::p(class = "sequence-description", "For each selected variable, drag the tiles into the desired group order, then choose Save order. Samples are randomized within each group; variables without a saved order retain random group order."),
+              shiny::uiOutput(ns("level_order_ui")), status("level_order_status"))),
+          shiny::div(class = "sequence-actions",
+            shiny::actionButton(ns("generate_plate_btn"), "Generate plate metadata", icon = shiny::icon("th"), class = "btn-primary")))),
+
+        shinyjs::hidden(panel("plate_section", "4. Configure sequences",
+          shiny::p(class = "sequence-description", "Review plate loading data and enter the acquisition methods and QC settings for your SciexOS sequences."),
+          shiny::selectInput(ns("plate_matrix_select"), "View matrix", choices = NULL),
+          DT::DTOutput(ns("plate_table")),
+          shiny::div(class = "sequence-subpanel",
+            shiny::h3("LC and MS methods"),
+            shiny::p(class = "sequence-description", "Enter the exact LC and MS method names used in SciexOS for each detected method."),
+            shiny::uiOutput(ns("lc_inputs_ui"))),
+          shiny::div(class = "sequence-subpanel",
+            shiny::h3("QC & blank positions"),
+            shiny::p(class = "sequence-description", "Set the plate and vial locations for QC and blank injections."),
+            shiny::div(class = "sequence-grid sequence-grid-four",
+              shiny::numericInput(ns("qc_plate"), "QC plate", value = 3, min = 1, step = 1),
+              shiny::numericInput(ns("qc_vial"), "QC vial position", value = 53, min = 1, step = 1),
+              shiny::numericInput(ns("blank_plate"), "Blank plate", value = 3, min = 1, step = 1),
+              shiny::numericInput(ns("blank_vial"), "Blank vial position", value = 54, min = 1, step = 1)),
+            shiny::div(class = "sequence-grid",
+              shiny::numericInput(ns("qc_blank_interval"), "Insert QC and blank every N samples", value = 10, min = 1, step = 1),
+              shiny::numericInput(ns("injection_vol"), "Injection volume (\u03bcL)", value = 5, min = 2, max = 20, step = 0.5))),
+          shiny::div(class = "sequence-actions",
+            shiny::actionButton(ns("generate_seq_btn"), "Generate sequences", icon = shiny::icon("list-ol"), class = "btn-primary")),
+          status("sequence_status"))),
+
+        shinyjs::hidden(panel("download_section", "5. Download files",
+          shiny::p(class = "sequence-description", "Download a ZIP containing plate loading data in CSV and Excel formats, plus sequence files in CSV format."),
+          shiny::div(class = "sequence-actions",
+            shiny::downloadButton(ns("download_all_zip"), "Download files (ZIP)", icon = shiny::icon("download"), class = "btn-primary"))))
       )
+    ),
+    htmltools::htmlDependency(name = "sequence-generator", version = version,
+      src = c(file = system.file("sequence", "www", package = "MetLipAutomation", mustWork = TRUE)),
+      stylesheet = "sequence_generator.css", all_files = FALSE)
+  )
 }
 
 #' sequence_generator_server
@@ -289,11 +232,15 @@ sequence_generator_server <- function(id, app_state) {
     shinyjs::hide("download_section")
   })
   
+  sample_reference <- shiny::reactive({
+    req(rv$df_source, rv$plate_id_col, !is.na(rv$plate_id_col))
+    sequence_sample_reference(rv$df_source, rv$plate_id_col)
+  })
+
   output$reference_table <- renderDT({
-    req(rv$df_source)
-    datatable(rv$df_source,
+    datatable(sample_reference(),
               selection = "single",
-              options = list(scrollX = TRUE),
+              options = list(scrollX = TRUE, ordering = FALSE),
               rownames = FALSE)
   })
   
@@ -335,10 +282,11 @@ sequence_generator_server <- function(id, app_state) {
   
   observeEvent(input$reference_table_rows_selected, {
     idx <- input$reference_table_rows_selected
-    if (is.null(idx)) return()
-    req(rv$df_source, rv$plate_id_col)
+    if (length(idx) != 1L || is.na(idx)) return()
+    reference <- sample_reference()
+    if (idx < 1L || idx > nrow(reference)) return()
     
-    sel_id <- rv$df_source[[rv$plate_id_col]][idx]
+    sel_id <- reference[[rv$plate_id_col]][idx]
     mode   <- selection_mode()
     
     if (mode == "first") {
@@ -388,7 +336,9 @@ sequence_generator_server <- function(id, app_state) {
                tags$tbody(lapply(seq_len(nrow(ma)), function(i) {
                  tags$tr(
                    tags$td(ma$Matrix[i]), tags$td(ma$FirstID[i]), tags$td(ma$LastID[i]),
-                   tags$td(tags$button("\u2715", class = "btn btn-danger btn-xs",
+                   tags$td(tags$button("\u2715", type = "button", class = "btn btn-danger btn-xs",
+                                       `aria-label` = paste("Remove range for", ma$Matrix[i], ma$FirstID[i], "to", ma$LastID[i]),
+                                       title = paste("Remove range for", ma$Matrix[i]),
                                        onclick = paste0("Shiny.setInputValue('", session$ns("remove_matrix"), "', ", i,
                                                         ", {priority: 'event'})")))
                  )
@@ -421,7 +371,7 @@ sequence_generator_server <- function(id, app_state) {
         showNotification("Add at least one matrix.", type = "warning")
         return()
       }
-      unique_ids <- unique(df[[sub_id_col]])
+      unique_ids <- sample_reference()[[sub_id_col]]
       df$Matrix  <- NA_character_
       for (i in seq_len(nrow(ma))) {
         first_pos <- which(unique_ids == ma$FirstID[i])
@@ -483,12 +433,10 @@ sequence_generator_server <- function(id, app_state) {
   observeEvent(input$no_randomize, {
     if (isTRUE(input$no_randomize)) {
       shinyjs::hide("grouping_controls")
-      shinyjs::hide("level_order_ui")
-      shinyjs::hide("level_order_status")
+      shinyjs::hide("level_order_section")
     } else {
       shinyjs::show("grouping_controls")
-      shinyjs::show("level_order_ui")
-      shinyjs::show("level_order_status")
+      shinyjs::show("level_order_section")
     }
   }, ignoreInit = TRUE)
   
@@ -544,7 +492,7 @@ sequence_generator_server <- function(id, app_state) {
     tagList(
       tiles,
       br(),
-      actionButton(session$ns("save_level_order_btn"), "Save Order",
+      actionButton(session$ns("save_level_order_btn"), "Save order",
                    icon = icon("save"), class = "btn-info")
     )
   })
@@ -694,17 +642,15 @@ sequence_generator_server <- function(id, app_state) {
     ms <- rv$ms_methods_detected
     if (length(ms) == 0) return(tags$em("No MS methods detected."))
     lapply(seq_along(ms), function(i) {
-      fluidRow(
-        column(2, tags$p(tags$strong(ms[i]),
-                         style = "margin-top: 32px; color: #0f5e6d;")),
-        column(5,
-               textInput(session$ns(paste0("lc_method_", i)),
-                         label = paste0("LC Method for ", ms[i], ":"),
-                         placeholder = "type here")),
-        column(5,
-               textInput(session$ns(paste0("sciex_name_", i)),
-                         label = paste0("MS Method for ", ms[i], ":"),
-                         placeholder = "type here"))
+      div(class = "sequence-method",
+        tags$h4(ms[i]),
+        div(class = "sequence-grid",
+          textInput(session$ns(paste0("lc_method_", i)),
+                    label = paste("LC method for", ms[i]),
+                    placeholder = "Exact LC method name"),
+          textInput(session$ns(paste0("sciex_name_", i)),
+                    label = paste("MS method for", ms[i]),
+                    placeholder = "Exact SciexOS MS method name"))
       )
     })
   })
@@ -720,8 +666,7 @@ sequence_generator_server <- function(id, app_state) {
   observeEvent(input$generate_seq_btn, {
     req(rv$plate_results)
     output$sequence_status <- renderUI(
-      tags$span(style = "color:#6c757d; font-weight:600;",
-                icon("hourglass-half"), " make some coffee...")
+      tags$p(icon("hourglass-half"), " Generating sequence files...", class = "status-msg")
     )
     
     ms <- rv$ms_methods_detected
@@ -751,6 +696,9 @@ sequence_generator_server <- function(id, app_state) {
     if (length(level_orders) > 0 && !is.null(checked))
       level_orders <- level_orders[names(level_orders) %in% checked]
     
+    rv$seq_dir <- NULL
+    rv$seq_paths <- NULL
+    shinyjs::hide("download_section")
     td <- tempfile("seq_")
     dir.create(td, recursive = TRUE)
     
@@ -771,7 +719,9 @@ sequence_generator_server <- function(id, app_state) {
         qc_position_override    = input$qc_vial,
         blank_plate_override    = input$blank_plate,
         blank_position_override = input$blank_vial,
-        output_dir    = td
+        output_dir    = td,
+        injection_order_file = file.path(td, "injection_order.csv"),
+        sample_metadata = rv$df_validated
       ),
       error = function(e) {
         showNotification(paste("Sequence generation failed:", e$message), type = "error"); NULL
@@ -817,11 +767,12 @@ sequence_generator_server <- function(id, app_state) {
       
       for (p in rv$seq_paths)
         file.copy(p, file.path(td, "sequences", basename(p)))
+      copy_sequence_injection_order(rv$seq_dir, td)
       
       tmpzip <- tempfile(fileext = ".zip")
       zip::zipr(zipfile = tmpzip,
                 files = list.files(td, recursive = TRUE, full.names = FALSE),
-                root = td)
+                root = td, mode = "mirror")
       file.copy(tmpzip, file, overwrite = TRUE)
     },
     contentType = "application/zip"
