@@ -70,6 +70,12 @@ comparison_ui <- function(id, processing_ns = identity) {
 comparison_server <- function(id, base_result) {
   shiny::moduleServer(id, function(input, output, session) {
     cmp <- shiny::reactiveVal(NULL); committed <- shiny::reactiveVal(NULL)
+    defaults_warning_shown <- shiny::reactiveVal(FALSE)
+    pending_commit <- shiny::reactiveVal(NULL)
+    cancel_pending_commit <- function() {
+      if (!is.null(pending_commit())) shiny::removeModal(session = session)
+      pending_commit(NULL)
+    }
     zoom <- shiny::reactiveValues(left = NULL, right = NULL)
     brushes <- shiny::reactiveValues(left = NULL, right = NULL)
     zoom_generation <- shiny::reactiveValues(left = 0L, right = 0L)
@@ -88,6 +94,9 @@ comparison_server <- function(id, base_result) {
     available_base <- shiny::reactive(tryCatch(base_result(), shiny.silent.error = function(e) NULL))
     shiny::observeEvent(available_base(), {
       cmp(NULL); committed(NULL)
+      # Show the default-settings warning once for each processing run.
+      defaults_warning_shown(FALSE)
+      cancel_pending_commit()
       r <- available_base()
       metadata <- if (is.null(r)) NULL else r$metadata
       if (!is.null(r)) {
@@ -100,6 +109,7 @@ comparison_server <- function(id, base_result) {
     }, ignoreNULL = FALSE, priority = 50)
     shiny::observeEvent(input$compare, {
       committed(NULL); cmp(NULL)
+      cancel_pending_commit()
       tryCatch({
         if (is_prepared_result(base_result())) stop("Comparison is skipped for prepared data; use the direct PCA controls.")
         c <- shiny::withProgress(message = "Comparing normalization methods", value = .3, run_comparison(base_result(), config))
@@ -212,16 +222,42 @@ comparison_server <- function(id, base_result) {
     })
     selection_key <- shiny::reactive(list(method = input$selected_method, scaling = input$selected_scale,
       transform = input$transform, rationale = trimws(input$rationale %||% "")))
-    shiny::observeEvent(input$commit, {
+    commit_workflow <- function() {
+      if (!is.null(pending_commit())) return(invisible(NULL))
       tryCatch({
         c <- current(); key <- selection_key()
         if (!nzchar(key$rationale)) stop("Enter a selection rationale, including evidence limitations.")
+        if (!defaults_warning_shown() && identical(key$method, "none") && identical(key$scaling, "as_is")) {
+          defaults_warning_shown(TRUE)
+          pending_commit(key)
+          shiny::showModal(shiny::modalDialog(
+            title = "Confirm preprocessing settings",
+            "You have not changed these settings, are you sure you want to proceed?",
+            easyClose = FALSE,
+            footer = shiny::tagList(
+              shiny::actionButton(session$ns("cancel_commit"), "Go back"),
+              shiny::actionButton(session$ns("confirm_commit"), "Proceed", class = "btn-primary"))),
+            session = session)
+          return(invisible(NULL))
+        }
         r <- selected_diagnostics(candidate_result(c, key$method, key$transform, key$scaling, key$rationale))
         r$scaling_scorecard <- scales()
         committed(list(result = r, key = key))
         shiny::showNotification("Workflow committed. PCA and downloads now use these settings.", type = "message")
       }, error = function(e) shiny::showNotification(conditionMessage(e), type = "error", duration = 12))
+    }
+    shiny::observeEvent(input$commit, commit_workflow())
+    shiny::observeEvent(input$cancel_commit, cancel_pending_commit())
+    shiny::observeEvent(input$confirm_commit, {
+      key <- pending_commit()
+      if (is.null(key)) return()
+      cancel_pending_commit()
+      if (identical(key, selection_key())) commit_workflow()
     })
+    shiny::observeEvent(selection_key(), {
+      if (!is.null(pending_commit()) && !identical(pending_commit(), selection_key()))
+        cancel_pending_commit()
+    }, priority = 10)
     selected <- shiny::reactive({
       current(); record <- committed()
       shiny::validate(normalization_method_error(input$selected_method))
