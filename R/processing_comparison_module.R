@@ -59,7 +59,12 @@ comparison_ui <- function(id, processing_ns = identity) {
       shiny::p("No predictive validation is performed. Future prediction models must learn preprocessing within training folds."),
       shiny::tags$a(href = "https://doi.org/10.1021/ac051632c", target = "_blank", "Dieterle et al. (PQN)"), " | ",
       shiny::tags$a(href = "https://doi.org/10.1186/1471-2164-7-142", target = "_blank", "van den Berg et al. (scaling)"), " | ",
-      shiny::tags$a(href = "https://doi.org/10.1007/s11306-018-1367-3", target = "_blank", "Broadhurst et al. (QC)"))))
+      shiny::tags$a(href = "https://doi.org/10.1007/s11306-018-1367-3", target = "_blank", "Broadhurst et al. (QC)")),
+    shiny::tags$details(shiny::tags$summary("Density plot appearance"),
+      shiny::sliderInput(processing_ns("density_alpha"), "Individual sample opacity", min = 0, max = 1, value = 0.15, step = 0.05),
+      shiny::numericInput(processing_ns("density_sample_width"), "Individual curve line width", value = 0.5, min = 0.05, step = 0.1),
+      shiny::numericInput(processing_ns("density_mean_width"), "Mean curve line width", value = 1.3, min = 0.05, step = 0.1),
+      shiny::helpText("The bold black curve is the equally weighted mean of the sample density curves within each stage."))))
 }
 
 comparison_server <- function(id, base_result) {
