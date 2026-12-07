@@ -12,6 +12,13 @@ matching_column_names <- function(upload, delimiter = "auto", sheet = 1) {
 
 metlip_processing_ui <- function(id) {
   ns <- shiny::NS(id)
+  tabs <- function(...) {
+    ui <- shiny::tabsetPanel(id = ns("tabs"), ...)
+    # Start hidden before the session connects; showTab reveals this same tab
+    # once the current workflow is ready, preserving its controls between visits.
+    htmltools::tagQuery(ui)$find(".pca-tab-label")$parent()$parent()$
+      addAttrs(style = "display:none;")$allTags()
+  }
   htmltools::attachDependencies(shiny::div(
     id = ns("container"), class = "metlip-processing",
     `data-metlip-prefix` = ns(""),
@@ -68,7 +75,7 @@ metlip_processing_ui <- function(id) {
       shiny::helpText("Changing an input or processing setting clears the prior review and results.")),
     shiny::mainPanel(width = 9,
       shiny::uiOutput(ns("status")),
-      shiny::tabsetPanel(id = ns("tabs"),
+      tabs(
         shiny::tabPanel("Input review", value = "review",
           shiny::uiOutput(ns("review_panel"))),
         shiny::tabPanel("QC plots", value = "plots",
@@ -76,7 +83,7 @@ metlip_processing_ui <- function(id) {
           shiny::selectInput(ns("plot_name"), "Diagnostic plot", choices = character(0), width = "100%"),
           shiny::uiOutput(ns("plot_panel")), shiny::uiOutput(ns("plot_download"))),
         shiny::tabPanel("Compare preprocessing", value = "compare", comparison_ui(ns("compare"), processing_ns = ns)),
-        shiny::tabPanel("PCA", value = "pca", pca_ui(ns("pca"))),
+        shiny::tabPanel(shiny::span(class = "pca-tab-label", "PCA"), value = "pca", pca_ui(ns("pca"))),
         shiny::tabPanel("Results & downloads", value = "results",
           shiny::uiOutput(ns("results_panel"))),
         shiny::tabPanel("Methods & help", value = "help",
@@ -154,6 +161,9 @@ metlip_processing_server <- function(id) {
         shiny::updateTextInput(session, "project_title", value = t$default_title)
       shiny::updateNumericInput(session, "impute", label = paste("Imputation: % of", t$feature, "minimum"))
       shiny::updateSelectInput(session, "compare-feature", label = paste("Inspect", t$feature))
+      defaults <- comparison_defaults(t$id)
+      for (field in names(defaults))
+        shiny::updateSelectInput(session, paste0("compare-", field), selected = defaults[[field]])
       shiny::updateSelectInput(session, "orientation", choices = stats::setNames(
         c("auto", "lipids_in_rows", "samples_in_rows"),
         c("Auto-detect", paste(if (t$id == "metabolomics") "Metabolites" else "Lipids", "in rows"), "Samples in rows")),
@@ -280,6 +290,25 @@ metlip_processing_server <- function(id) {
         prepared_selection(r, method, input$direct_transform %||% "none", input$direct_scale %||% "as_is")
       } else comparison$selected()
     })
+    pca_ready <- shiny::reactive(!is.null(tryCatch(selected_workflow(),
+      shiny.silent.error = function(e) NULL)))
+    shiny::observeEvent(pca_ready(), {
+      if (pca_ready()) {
+        shiny::showTab("tabs", "pca", session = session)
+        shiny::showNotification("Have a TCM / TBL pathway info file? Add it now or later in the PCA tab.",
+          id = ns("pathway-invitation"), duration = 15, type = "message",
+          action = shiny::actionLink(ns("open_pathways"), "Add pathway annotations"))
+      } else {
+        shiny::hideTab("tabs", "pca", session = session)
+        shiny::removeNotification(ns("pathway-invitation"))
+      }
+    }, ignoreNULL = FALSE)
+    shiny::observe({
+      if (identical(input$tabs, "pca") && !pca_ready()) {
+        ready_base <- tryCatch(base_result(), shiny.silent.error = function(e) NULL)
+        shiny::updateTabsetPanel(session, "tabs", selected = if (is.null(ready_base)) "review" else "compare")
+      }
+    })
     export_current_pca <- pca_server("pca", selected_workflow, base_result)
     current_result <- shiny::reactive({
       apply_pca_snapshot(selected_workflow(), attr(export_current_pca, "snapshot")())
@@ -376,9 +405,6 @@ metlip_processing_server <- function(id) {
             x$sample_name_column, x$metadata_name_column))
         r$provenance <- result_input_provenance(r)
         result(r)
-        shiny::showNotification("Have a TCM / TBL pathway info file? Add it now or later in the PCA tab.",
-          id = ns("pathway-invitation"), duration = 15, type = "message",
-          action = shiny::actionLink(ns("open_pathways"), "Add pathway annotations"))
         notice(list(kind = "info", text = if (is_prepared_result(r))
           "Prepared data loaded. Processing skipped. PCA and downloads use the optional adjustments in the sidebar." else
           "Shared processing complete. Inspect QC plots, then open Compare preprocessing to calculate the comparison and commit a workflow before exporting."))
@@ -390,6 +416,7 @@ metlip_processing_server <- function(id) {
     })
 
     shiny::observeEvent(input$open_pathways, {
+      shiny::req(pca_ready())
       shiny::updateTabsetPanel(session, "tabs", selected = "pca")
       shiny::removeNotification(ns("pathway-invitation"))
       session$onFlushed(function() session$sendCustomMessage("metlip-processing-pathways", list(container = ns("container"), panel = ns("pca-pathways-panel"))), once = TRUE)
@@ -621,6 +648,12 @@ metlip_processing_server <- function(id) {
     })
     output$plot_panel <- shiny::renderUI({
       p <- selected_qc_plot()
+      if (identical(p$name, "intensity_threshold_sensitivity")) return(
+        shiny::div(class = "pca-hover-plot intensity-hover-plot",
+          shiny::plotOutput(ns("qc_plot"), height = "800px",
+            hover = shiny::hoverOpts(ns("intensity_hover"), delay = 30,
+              delayType = "throttle", nullOutside = TRUE)),
+          shiny::uiOutput(ns("intensity_tooltip"))))
       figure <- shiny::plotOutput(ns("qc_plot"), height = "800px")
       if (grepl("^pca_", p$name)) legend_figure_ui(figure, ns("qc_legend_ui"), "800px") else figure
     })
@@ -628,6 +661,13 @@ metlip_processing_server <- function(id) {
       p <- selected_qc_plot()
       if (grepl("^pca_", p$name)) plot_without_legend(p$plot) else p$plot
     }, res = 110)
+    # Only the overlay depends on mouse movement. Neither processing/settings
+    # nor the underlying plot is invalidated by exploration.
+    output$intensity_tooltip <- shiny::renderUI({
+      shiny::req(identical(input$plot_name, "intensity_threshold_sensitivity"))
+      r <- base_result()
+      intensity_hover_ui(r$intensity_index, input$intensity_hover, r$settings$intensity_threshold)
+    })
     bind_plot_legend(output, session, "qc", shiny::reactive({
       p <- selected_qc_plot(); shiny::req(grepl("^pca_", p$name)); p$plot
     }))

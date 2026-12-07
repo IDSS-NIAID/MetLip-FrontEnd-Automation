@@ -1,5 +1,17 @@
+comparison_defaults <- function(data_type = "lipidomics") {
+  lipidomics <- analysis_terms(data_type)$id == "lipidomics"
+  list(left_method = "tsn", left_scale = if (lipidomics) "pareto" else "unit",
+    right_method = if (lipidomics) "pqn" else "tsn", right_scale = "pareto",
+    selected_method = "tsn", selected_scale = if (lipidomics) "pareto" else "unit")
+}
+
 comparison_ui <- function(id, processing_ns = identity) {
   ns <- shiny::NS(id)
+  defaults <- comparison_defaults()
+  method_order <- intersect(c("tsn", "pqn", "median", "none"), names(normalization_labels))
+  method_choices <- stats::setNames(method_order, normalization_labels[method_order])
+  scale_order <- intersect(c("unit", "pareto", "none", "as_is"), names(scaling_labels))
+  scale_choices <- stats::setNames(scale_order, scaling_labels[scale_order])
   shiny::tagList(
     shiny::conditionalPanel("input.processing_mode === 'skip'", ns = processing_ns,
       shiny::div(class = "notice", "Comparison is skipped for prepared data. Use the optional PCA adjustments in the sidebar.")),
@@ -7,16 +19,19 @@ comparison_ui <- function(id, processing_ns = identity) {
     shiny::h3("Compare preprocessing"),
     shiny::p("Compare methods on identical retained features and shared imputation. Choose a workflow explicitly before exporting."),
     shiny::actionButton(ns("compare"), "Calculate comparison", class = "btn-primary"),
-    shiny::helpText("PQN uses the study-sample median reference and does not require QCs. Identified QCs are evaluated together as one assumed homogeneous pool across batches, with no manual exclusions. Fixed QC criteria: 80% detection per sample and feature, at least 3 observed measurements per feature, and a 30% RSD threshold."),
+    shiny::tags$details(shiny::tags$summary("PQN and QC criteria"),
+      shiny::helpText("PQN uses the study-sample median reference and does not require QCs. Identified QCs are evaluated together as one assumed homogeneous pool across batches, with no manual exclusions. Fixed QC criteria: 80% detection per sample and feature, at least 3 observed measurements per feature, and a 30% RSD threshold.")),
     shiny::uiOutput(ns("status")),
-    shiny::h4("1. Normalization evidence"), shiny::uiOutput(ns("evidence")),
+    shiny::tags$details(shiny::tags$summary("1. Normalization evidence"),
+      shiny::uiOutput(ns("evidence"))),
     shiny::h4("2. Inspect the same samples and features across workflows"),
     shiny::fluidRow(
       shiny::column(4, shiny::selectInput(ns("transform"), "Transformation for PCA", c("Log2" = "log2", "None" = "none"), selected = "none")),
       shiny::column(4, shiny::selectInput(ns("color"), "Color by metadata", choices = c("None" = "")),
         shiny::selectInput(ns("color_mode"), "Color type", c("Automatic" = "auto", "Categorical" = "categorical", "Continuous numeric" = "continuous"))),
       shiny::column(4, shiny::selectInput(ns("scope"), "Samples shown", c("Studies + eligible QCs" = "all", "Studies" = "study", "Eligible QCs" = "qc")))),
-    shiny::helpText("After processing, every metadata column after the sample-ID column is available for coloring, including names with spaces. Automatic uses a numeric gradient when all observed values are numeric; otherwise it uses categories. Choose Categorical for numeric group codes. Missing metadata appear in grey."),
+    shiny::tags$details(shiny::tags$summary("Metadata coloring help"),
+      shiny::helpText("After processing, every metadata column after the sample-ID column is available for coloring, including names with spaces. Automatic uses a numeric gradient when all observed values are numeric; otherwise it uses categories. Choose Categorical for numeric group codes. Missing metadata appear in grey.")),
     shiny::helpText("Filters sample plots, including PCA scores and pairs. PCA stays fitted on study samples; loadings, explained variance and QC RSD do not change with this filter."),
     shiny::selectInput(ns("plot"), "Diagnostic", c("PCA scores" = "scores", "PCA loadings" = "loadings", "PCA pairs" = "pairs",
       "Explained variance" = "scree", "Density" = "density", "RLE" = "rle", "Distributions" = "distribution", "QC RSD" = "qc_rsd",
@@ -25,16 +40,16 @@ comparison_ui <- function(id, processing_ns = identity) {
       shiny::column(6, shiny::selectInput(ns("feature"), "Inspect feature", choices = character()))),
     shiny::checkboxInput(ns("observed"), "Observed-only distribution and feature plots (PCA still uses shared imputation)", FALSE),
     shiny::helpText("Drag a box to zoom. Double-click or click Reset zoom to restore the full view. For plots with multiple panels, zoom focuses the selected panel."),
-    shiny::fluidRow(
-      shiny::column(6, shiny::selectInput(ns("left_method"), "Left normalization", stats::setNames(names(normalization_labels), normalization_labels), selected = "tsn"),
-        shiny::selectInput(ns("left_scale"), "Left scaling", stats::setNames(names(scaling_labels), scaling_labels), selected = "unit"),
+    shiny::fluidRow(class = "comparison-plots",
+      shiny::column(6, shiny::selectInput(ns("left_method"), "Left normalization", method_choices, selected = defaults$left_method),
+        shiny::selectInput(ns("left_scale"), "Left scaling", stats::setNames(names(scaling_labels), scaling_labels), selected = defaults$left_scale),
         legend_figure_ui(htmltools::tagAppendAttributes(shiny::plotOutput(ns("left_plot"), height = "540px", click = ns("left_click"),
           dblclick = ns("left_dblclick"), brush = shiny::brushOpts(ns("left_brush"), resetOnNew = TRUE)),
           `data-zoom-complete` = ns("left_brush_end")), ns("left_legend_ui"), "540px"),
         shiny::div(class = "download-row",
           shiny::actionButton(ns("left_reset"), "Reset zoom"))),
-      shiny::column(6, shiny::selectInput(ns("right_method"), "Right normalization", stats::setNames(names(normalization_labels), normalization_labels), selected = "tsn"),
-        shiny::selectInput(ns("right_scale"), "Right scaling", stats::setNames(names(scaling_labels), scaling_labels), selected = "pareto"),
+      shiny::column(6, shiny::selectInput(ns("right_method"), "Right normalization", method_choices, selected = defaults$right_method),
+        shiny::selectInput(ns("right_scale"), "Right scaling", stats::setNames(names(scaling_labels), scaling_labels), selected = defaults$right_scale),
         legend_figure_ui(htmltools::tagAppendAttributes(shiny::plotOutput(ns("right_plot"), height = "540px", click = ns("right_click"),
           dblclick = ns("right_dblclick"), brush = shiny::brushOpts(ns("right_brush"), resetOnNew = TRUE)),
           `data-zoom-complete` = ns("right_brush_end")), ns("right_legend_ui"), "540px"),
@@ -46,8 +61,8 @@ comparison_ui <- function(id, processing_ns = identity) {
     shiny::downloadButton(ns("plots_download"), "Download comparison plots and scorecards (ZIP)"),
     shiny::h4("3. Commit the export workflow"),
     shiny::fluidRow(
-      shiny::column(6, shiny::selectInput(ns("selected_method"), "Normalization", stats::setNames(names(normalization_labels), normalization_labels), selected = "none")),
-      shiny::column(6, shiny::selectInput(ns("selected_scale"), "Feature scaling", stats::setNames(names(scaling_labels), scaling_labels), selected = "as_is"))),
+      shiny::column(6, shiny::selectInput(ns("selected_method"), "Normalization", method_choices, selected = defaults$selected_method)),
+      shiny::column(6, shiny::selectInput(ns("selected_scale"), "Feature scaling", scale_choices, selected = defaults$selected_scale))),
     shiny::textAreaInput(ns("rationale"), "Selection rationale / limitations", width = "100%", rows = 3,
       placeholder = "Record QC evidence, unresolved technical effects, and the assumptions supporting this choice."),
     shiny::actionButton(ns("commit"), "Use this workflow for PCA and exports", class = "btn-primary"),
@@ -178,19 +193,14 @@ comparison_server <- function(id, base_result) {
     draw <- function(side) comparison_zoom_plot(source_plot(side), zoom[[side]])
     # Return ggplot objects so Shiny retains the data coordinates used by nearPoints.
     output$left_plot <- shiny::renderPlot({
-      p <- draw("left")
-      if (input$plot %in% c("scores", "loadings", "pairs")) plot_without_legend(p) else p
-    }, res = 100)
+      comparison_display_plot(draw("left"))
+    }, res = 100, execOnResize = TRUE)
     output$right_plot <- shiny::renderPlot({
-      p <- draw("right")
-      if (input$plot %in% c("scores", "loadings", "pairs")) plot_without_legend(p) else p
-    }, res = 100)
+      comparison_display_plot(draw("right"))
+    }, res = 100, execOnResize = TRUE)
     for (side in c("left", "right")) local({
       s <- side
-      bind_plot_legend(output, session, s, shiny::reactive({
-        shiny::req(input$plot %in% c("scores", "loadings", "pairs"))
-        draw(s)
-      }))
+      bind_plot_legend(output, session, s, shiny::reactive(draw(s)))
       # Capture first so a simultaneous settings change can discard the old brush.
       shiny::observeEvent(input[[paste0(s, "_brush_end")]], {
         brushes[[s]] <- input[[paste0(s, "_brush_end")]]
@@ -227,12 +237,16 @@ comparison_server <- function(id, base_result) {
       tryCatch({
         c <- current(); key <- selection_key()
         if (!nzchar(key$rationale)) stop("Enter a selection rationale, including evidence limitations.")
-        if (!defaults_warning_shown() && identical(key$method, "none") && identical(key$scaling, "as_is")) {
+        defaults <- comparison_defaults(analysis_terms(c)$id)
+        if (!defaults_warning_shown() && identical(key$method, defaults$selected_method) &&
+            identical(key$scaling, defaults$selected_scale)) {
           defaults_warning_shown(TRUE)
           pending_commit(key)
           shiny::showModal(shiny::modalDialog(
             title = "Confirm preprocessing settings",
-            "You have not changed these settings, are you sure you want to proceed?",
+            shiny::p(paste0("You are using the default preprocessing settings for ",
+              analysis_terms(c)$id, ". Do you want to proceed?")),
+            shiny::p(paste(normalization_labels[[key$method]], scaling_labels[[key$scaling]], sep = " | ")),
             easyClose = FALSE,
             footer = shiny::tagList(
               shiny::actionButton(session$ns("cancel_commit"), "Go back"),
