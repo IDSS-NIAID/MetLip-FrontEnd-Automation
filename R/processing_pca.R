@@ -562,13 +562,24 @@ pca_biplot_methods <- function() c(
   "For fitted sample i and feature j, the selected-PC approximation is Z_hat_ij = T_ik * V_jk + T_il * V_jl. If displayed arrow endpoints replace V, divide the inner product by c. Z is the analysis matrix after the selected adjustments.",
   "Distances from samples to arrow tips have no direct statistical interpretation. Sample distances describe only the selected two-dimensional score projection; omitted PCs may contain substantial structure. Apparent group separation is exploratory, not a hypothesis test. Imputation, normalization, transformation and scaling affect the fitted structure.")
 
+# Keep a native ggplot facet for Shiny hover/zoom, but leave the unused upper
+# triangle blank instead of drawing empty panel borders and grid lines.
+pca_pairs_facet <- function() {
+  facet <- ggplot2::facet_grid(.row ~ .column, scales = "free", drop = FALSE)
+  ggplot2::ggproto(NULL, facet,
+    draw_panels = function(self, panels, layout, ...) {
+      panels[layout$ROW < layout$COL] <- list(grid::nullGrob())
+      ggplot2::ggproto_parent(ggplot2::FacetGrid, self)$draw_panels(panels, layout, ...)
+    })
+}
+
 pca_pairs_plot <- function(pca, pcs, color = "", mode = "auto", shape = ".Role") {
   pcs <- unique(pcs)
   if (length(pcs) < 2L || length(pcs) > 6L || !all(pcs %in% colnames(pca$model$rotation)))
     stop("Select two to six available PCs for the scores pairs plot.")
   scores <- pca_point_data(pca, color, mode, shape)
   cells <- expand.grid(row = pcs, column = pcs, stringsAsFactors = FALSE)
-  off <- cells[cells$row != cells$column, , drop = FALSE]
+  off <- cells[match(cells$row, pcs) > match(cells$column, pcs), , drop = FALSE]
   d <- do.call(rbind, lapply(seq_len(nrow(off)), function(i) {
     z <- data.frame(Acquired_Sample_ID = scores$Acquired_Sample_ID,
       .x = scores[[off$column[i]]], .y = scores[[off$row[i]]],
@@ -584,12 +595,17 @@ pca_pairs_plot <- function(pca, pcs, color = "", mode = "auto", shape = ".Role")
     d[[key]] <- factor(d[[key]], levels = pcs)
     diagonal[[key]] <- factor(diagonal[[key]], levels = pcs)
   }
+  # The first row and last column now contain only a diagonal label. Train
+  # their scales on the full score ranges so those axes do not collapse.
+  bounds <- diagonal[rep(seq_along(pcs), each = 2L), c(".x", ".y", ".row", ".column")]
+  bounds$.x <- bounds$.y <- unlist(lapply(pcs, function(pc) range(scores[[pc]])), use.names = FALSE)
   p <- ggplot2::ggplot(d, ggplot2::aes(x = .x, y = .y))
   p <- p + pca_point_layers(d, color, shape, size = 1.7, alpha = .8)
-  p + ggplot2::geom_text(data = diagonal, ggplot2::aes(label = .label), size = 3.5) +
-    ggplot2::facet_grid(.row ~ .column, scales = "free", drop = FALSE) +
+  p + ggplot2::geom_blank(data = bounds) +
+    ggplot2::geom_text(data = diagonal, ggplot2::aes(label = .label), size = 3.5) +
+    pca_pairs_facet() +
     ggplot2::labs(title = "PCA scores pairs plot", subtitle = pca_plot_context(pca), x = NULL, y = NULL,
-      caption = paste("Columns specify x PCs; rows specify y PCs. Diagonal labels show component percentages under the selected centering/scaling. No correlation tests are performed.",
+      caption = paste("Each PC pair is shown once in the lower triangle. Columns: x PCs; rows: y PCs.\nDiagonal labels show component percentages. No correlation tests are performed.",
         pca_scope_caption(pca), sep = "\n")) + pca_theme()
 }
 
