@@ -24,7 +24,7 @@ metlip_processing_ui <- function(id) {
     `data-metlip-prefix` = ns(""),
   shiny::div(class = "app-header", shiny::h1(shiny::textOutput(ns("app_title"), inline = TRUE)),
     shiny::p("Review inputs, compare normalization and scaling, then commit and export a documented workflow."),
-    shiny::span(class = "app-version", "v2.4.7")),
+    shiny::span(class = "app-version", "v2.5.0")),
   shiny::uiOutput(ns("report_setup_status")),
   htmltools::tagAppendAttributes(shiny::sidebarLayout(
     shiny::sidebarPanel(width = 3,
