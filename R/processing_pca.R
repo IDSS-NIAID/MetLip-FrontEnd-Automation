@@ -785,13 +785,14 @@ pca_ui <- function(id) {
   figure <- function(output_id, kind, height, hover = NULL) htmltools::tagAppendAttributes(legend_figure_ui(htmltools::tagAppendAttributes(shiny::plotOutput(ns(output_id), height = height,
     brush = shiny::brushOpts(ns(paste0(kind, "_brush")), resetOnNew = TRUE),
     dblclick = ns(paste0(kind, "_dblclick")), hover = hover),
-    `data-zoom-complete` = ns(paste0(kind, "_brush_end"))), ns(paste0(kind, "_legend_ui")), height), class = "pca-figure")
+    `data-zoom-complete` = ns(paste0(kind, "_brush_end"))), ns(paste0(kind, "_legend_ui")), height),
+    class = if (kind %in% c("scores", "loadings")) "pca-figure pca-matched-figure" else "pca-figure")
   shiny::tagList(
-    shiny::p("Prepared data: choose Skip processing in the sidebar, review inputs, then Load prepared data. PCA and downloads use the sidebar adjustments immediately; all default to None. With processing enabled, the baseline preview uses log2 and Pareto; commit a comparison workflow for final results."),
+    shiny::p("With processing enabled, enter a selection rationale and commit your workflow in Compare preprocessing to open PCA. Prepared data: choose Skip processing in the sidebar, review inputs, then Load prepared data. PCA and downloads use the sidebar adjustments immediately; all default to None."),
     shiny::uiOutput(ns("status")),
     pathway_ui(ns("pathways")),
     shiny::selectInput(ns("qc_mode"), "QC handling in final PCA", choices = pca_qc_choices, selected = "project", width = "100%"),
-    shiny::helpText("Study samples only removes QCs from PCA outputs. Projection shows eligible QCs without changing study centers, scales, loadings or explained variance. Fitting study + QCs recalculates these using both and can change sample structure. These choices do not rerun filtering, imputation, normalization or QC eligibility. The baseline preview always uses study samples only."),
+    shiny::helpText("Study samples only removes QCs from PCA outputs. Projection shows eligible QCs without changing study centers, scales, loadings or explained variance. Fitting study + QCs recalculates these using both and can change sample structure. These choices do not rerun filtering, imputation, normalization or QC eligibility."),
     shiny::checkboxInput(ns("wide"), "Use full width for figures", TRUE),
     shiny::fluidRow(
       shiny::column(2, shiny::selectInput(ns("x"), "X component", choices = character())),
@@ -903,27 +904,13 @@ pca_server <- function(id, current_result, base_result = NULL) {
     # QC membership changes the fit; color, shape, axes and labels never refit it.
     fit_state <- shiny::reactive({
       r <- tryCatch(current_result(), shiny.silent.error = function(e) NULL)
-      preview <- is.null(r)
-      if (preview && !is.null(base_result))
-        r <- tryCatch(base_result(), shiny.silent.error = function(e) NULL)
-      if (is.null(r)) return(list(fit = NULL, preview = preview, error = if (is.null(base_result))
-        "Commit a workflow in Compare preprocessing to see PCA." else "Run processing or load prepared data to see PCA."))
-      if (preview && identical(r$settings$processing_mode, "skip"))
-        return(list(fit = NULL, preview = TRUE, error = "Choose valid direct PCA adjustments to view prepared data."))
+      if (is.null(r)) return(list(fit = NULL,
+        error = "Enter a selection rationale and commit your workflow in Compare preprocessing to see PCA. For prepared data, review and load the inputs first."))
       tryCatch({
-        if (preview) {
-          # Use the shared baseline, never the legacy TSN values or an uncommitted choice.
-          r$selection <- NULL
-          r$qc_imputed <- NULL
-          p <- fit_lipid_pca(r, "imputed", "log2", "pareto", qc_mode = "exclude")
-          p$settings$normalization <- "none"
-          p$settings$sample_scope <- "Baseline preview; study samples only"
-        } else {
-          qc_mode <- if (is.null(input$qc_mode)) "project" else input$qc_mode
-          p <- fit_lipid_pca(r, "tsn", r$selection$transform, r$selection$scaling, qc_mode = qc_mode)
-        }
-        list(fit = p, error = NULL, preview = preview)
-      }, error = function(e) list(fit = NULL, error = conditionMessage(e), preview = preview))
+        qc_mode <- if (is.null(input$qc_mode)) "project" else input$qc_mode
+        p <- fit_lipid_pca(r, "tsn", r$selection$transform, r$selection$scaling, qc_mode = qc_mode)
+        list(fit = p, error = NULL)
+      }, error = function(e) list(fit = NULL, error = conditionMessage(e)))
     })
     fit <- shiny::reactive({
       state <- fit_state()
@@ -984,15 +971,15 @@ pca_server <- function(id, current_result, base_result = NULL) {
       if (!is.null(state$error)) return(shiny::div(class = "notice warn", state$error))
       s <- state$fit$settings
       eligible <- length(pca_selectable_components(state$fit))
-      context <- if (state$preview) "Baseline preview: no additional normalization | log2 | Pareto scaling | study samples only" else
-        paste(if (identical(s$processing_mode, "skip")) "Processing skipped:" else "Committed workflow:", s$normalization, "|", s$transform, "|", if (s$scaling == "as_is") "No centering or scaling" else paste(s$scaling, "scaling"))
+      context <- paste(if (identical(s$processing_mode, "skip")) "Processing skipped:" else "Committed workflow:",
+        s$normalization, "|", s$transform, "|", if (s$scaling == "as_is") "No centering or scaling" else paste(s$scaling, "scaling"))
       shiny::div(class = "notice", shiny::p(context), shiny::p(s$sample_scope),
         if (!is.null(state$fit$qc_eligibility) && any(!state$fit$qc_eligibility$Eligible))
           shiny::p(paste("Incomplete QCs excluded (no imputation):", paste(state$fit$qc_eligibility$Acquired_Sample_ID[!state$fit$qc_eligibility$Eligible], collapse = ", "))),
         paste(s$study_samples, "study samples |", s$fitted_qcs, "QCs fitted |", s$projected_qcs,
         "QCs projected |", s$excluded_qcs, "eligible QCs excluded |", s$fitted_features,
         analysis_text("fitted lipids |", s), s$omitted_constant_features, "constant features omitted |", s$available_PCs, "nonzero PCs |", eligible, "PCs meet the 5% cutoff"),
-        if (!state$preview && s$eligible_qcs == 0L) shiny::p("No eligible QCs are available for this workflow; PCA uses study samples only."),
+        if (s$eligible_qcs == 0L) shiny::p("No eligible QCs are available for this workflow; PCA uses study samples only."),
         if (eligible == 1L) shiny::p("Only one PC meets the 5% cutoff. Scores and loadings are one-dimensional; biplot and pairs require two qualifying components."),
         if (eligible == 0L) shiny::p("No PCs meet the 5% cutoff. Component contributions, tables and model downloads remain available."))
     })
@@ -1100,8 +1087,8 @@ pca_server <- function(id, current_result, base_result = NULL) {
       pca_hover_tooltip(biplot_plot(), hover$biplot)
     })
     # Return ggplot objects so Shiny exposes their data coordinate maps.
-    output$scores <- shiny::renderPlot(plot_without_legend(score_plot()), res = 110)
-    output$loadings <- shiny::renderPlot(plot_without_legend(draw("loadings")), res = 110)
+    output$scores <- shiny::renderPlot(comparison_display_plot(score_plot()), res = 110, execOnResize = TRUE)
+    output$loadings <- shiny::renderPlot(comparison_display_plot(draw("loadings")), res = 110, execOnResize = TRUE)
     output$biplot <- shiny::renderPlot(plot_without_legend(biplot_plot()), res = 110)
     output$pairs_plot <- shiny::renderPlot(plot_without_legend(pairs_plot()), res = 110)
     output$scree <- shiny::renderPlot(draw("scree"), res = 110)
@@ -1116,15 +1103,14 @@ pca_server <- function(id, current_result, base_result = NULL) {
     output$loadings_heading <- shiny::renderUI(shiny::h4(analysis_text("Lipid loadings (all fitted features)", fit())))
     output$loadings_table <- DT::renderDT(widget(pca_loadings_export(display_fit())), server = TRUE)
     output$removed_table <- DT::renderDT(widget(export_feature_table(fit()$removed_features, fit(), "Lipid")), server = TRUE)
-    # Viewing a baseline never grants access to final-workflow exports.
+    # Every PCA view and download requires the same current selected workflow.
     export_fit <- shiny::reactive({
       current_result()
-      shiny::validate(shiny::need(!fit_state()$preview, "Commit a workflow before downloading PCA results."))
       display_fit()
     })
     output$downloads <- shiny::renderUI({
       state <- fit_state()
-      if (is.null(state$fit) || state$preview) return(NULL)
+      if (is.null(state$fit)) return(NULL)
       ns <- session$ns
       shiny::div(class = "download-row", shiny::downloadButton(ns("download_plot"), "Current plot (PDF)"),
         shiny::downloadButton(ns("download_scores"), "Scores (CSV)"), shiny::downloadButton(ns("download_loadings"), "Loadings (CSV)"),
@@ -1176,8 +1162,8 @@ pca_server <- function(id, current_result, base_result = NULL) {
     # Main results and reports consume this exact fit, avoiding a stale study-only
     # model after the user changes QC handling. The comparison tab keeps its own fit.
     attr(export_bundle, "snapshot") <- shiny::reactive({
+      if (is.null(tryCatch(current_result(), shiny.silent.error = function(e) NULL))) return(NULL)
       state <- fit_state()
-      if (state$preview) return(NULL)
       if (!is.null(state$error)) return(list(fit = simpleError(state$error), pathway_annotation = pathways$annotation(), view = list(), plots = list(), plot_errors = list()))
       plots <- lapply(c("scores", "loadings", "scree"), function(kind)
         tryCatch(draw(kind), error = identity))

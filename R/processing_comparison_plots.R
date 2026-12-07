@@ -5,6 +5,38 @@ comparison_theme <- function() ggplot2::theme_bw(base_size = 12) +
 empty_plot <- function(message) ggplot2::ggplot() +
   ggplot2::annotate("text", x = 0, y = 0, label = paste(strwrap(message, 65), collapse = "\n")) + ggplot2::theme_void()
 
+# Use the same physical plotting area for every comparison diagnostic. Explicit
+# panel dimensions keep tick labels, captions and facet counts from resizing it.
+# This is display-only: source plots and exported figures retain their layout.
+comparison_display_plot <- function(plot) {
+  device <- grDevices::dev.size("in")
+  size <- max(.5, min(device - c(1.2, 2.2)))
+  if (!is.null(plot$coordinates$ratio)) {
+    # Equal PCA units must remain equal on screen. Pad the shorter visible axis
+    # (including a brushed window), without changing data or statistical input.
+    panel <- ggplot2::ggplot_build(plot)$layout$panel_params[[1L]]
+    x <- panel$x.range; y <- panel$y.range
+    span <- max(diff(x), diff(y))
+    if (is.finite(span) && span > 0) {
+      coordinates <- plot$coordinates
+      plot$coordinates <- ggplot2::ggproto(NULL, coordinates,
+        limits = list(x = mean(x) + c(-.5, .5) * span,
+                      y = mean(y) + c(-.5, .5) * span), expand = FALSE)
+    }
+  }
+  for (label in c("title", "subtitle")) if (is.character(plot$labels[[label]]))
+    plot$labels[[label]] <- legend_wrap(plot$labels[[label]],
+      width = max(20L, floor((device[1] - .8) * if (label == "title") 10 else 12)))
+  if (is.character(plot$labels$caption)) plot <- plot + ggplot2::labs(
+    caption = legend_wrap(plot$labels$caption, width = max(20L, floor((device[1] - .8) * 14))))
+  plot_without_legend(plot) + ggplot2::theme(
+    panel.widths = grid::unit(size, "in"),
+    panel.heights = grid::unit(size, "in"),
+    # Flexible outer margins absorb the remaining space and let Shiny locate
+    # the fixed panels correctly for brushing and point selection.
+    plot.margin = grid::unit(rep(1, 4), "null"), plot.caption.position = "plot")
+}
+
 comparison_color_scale <- function(column, mode, aesthetic = "colour") {
   if (aesthetic == "fill") {
     if (!nzchar(column)) return(ggplot2::scale_fill_manual(values = "#176d80", guide = "none"))

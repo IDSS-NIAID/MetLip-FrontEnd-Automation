@@ -918,28 +918,12 @@ process_data <- function(inspected, exclude_unmatched = FALSE, progress = functi
 
     if (nrow(intensity_prep) == 0L) stop("No measurements remain after excluding Blank and QC samples.")
 
-    # assess the threshold among nonmissing measurements only
-    # missing measurements are counted separately in the next plot
-    n_observed <- sum(!is.na(intensity_prep$Value))
-    if (n_observed == 0L) stop("All non-Blank, non-QC measurements are missing.")
-
-    # log spaced thresholds to test
-    thresholds <- sort(unique(c(1e3, 5e3, 1e4, 2.5e4, 5e4, 1e5, 2.5e5, 5e5, 1e6, intensity_cutoff)))
-
-    # for each threshold, count nonmissing measurements below that threshold
-    intensity_threshold_applied <- tibble::tibble(threshold = thresholds) %>%
-      dplyr::mutate(n_removed = purrr::map_int(threshold, ~ sum(intensity_prep$Value < .x, na.rm = TRUE)), pct_removed = n_removed / n_observed * 100)
-
-    # make the plot
-    p_intensity_threshold <- ggplot2::ggplot(intensity_threshold_applied, ggplot2::aes(x = threshold, y = pct_removed)) +
-      ggplot2::geom_line(color = "dodgerblue", linewidth = 2) +
-      ggplot2::geom_point(color = "black", size = 3) +
-      ggplot2::geom_vline(xintercept = intensity_cutoff, linetype = "dashed", color = "grey25") +
-      ggplot2::scale_x_log10(breaks = 10^(3:6), minor_breaks = rep(1:9, 4) * 10^rep(3:6, each = 9), labels = scales::label_log()) +
-      ggplot2::scale_y_continuous(limits = c(0, 100), labels = scales::label_percent(scale = 1)) +
-      ggplot2::annotate("text", x = intensity_cutoff, y = max(intensity_threshold_applied$pct_removed), label = paste0("current (", format(intensity_cutoff, scientific = FALSE, trim = TRUE), ")"), hjust = -0.1, vjust = 1, color = "grey25") +
-      ggplot2::labs(x = "Intensity Threshold", y = "Percent of Nonmissing Measurements Below Threshold", title = "Impact of intensity threshold on lipid measurements") +
-      ggplot2::theme_minimal()
+    # Cache the eligible observed intensities once for the empirical curve,
+    # selected marker and subsequent hover lookups. Missing values do not enter
+    # this denominator; equality at the cutoff is retained, as in the pipeline.
+    intensity_index <- intensity_retention_index(intensity_prep$Value)
+    if (!length(intensity_index)) stop("All non-Blank, non-QC measurements are missing.")
+    p_intensity_threshold <- intensity_retention_plot(intensity_index, intensity_cutoff)
 
     save_diagnostic_plot(p_intensity_threshold, "intensity_threshold_sensitivity.pdf", width = 10, height = 7)
 
@@ -1273,6 +1257,7 @@ process_data <- function(inspected, exclude_unmatched = FALSE, progress = functi
         presence_filter$counts$collapsed_duplicates, presence_filter$counts$retained_features)))
     progress("Processing complete")
     list(cleaned = cleaned, standards = standards, observations = observations,
+         intensity_index = intensity_index,
          removed_na = dat_removed_na, lipid_name_key = lipid_name_key,
          imputed = dat_imputed, normalized_long = dat_tsn, normalized_wide = normalized_wide,
          plots = plots, plot_sizes = plot_sizes, summary = summary, settings = settings,

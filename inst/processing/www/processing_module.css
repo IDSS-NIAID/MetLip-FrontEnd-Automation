@@ -26,6 +26,12 @@
 .metlip-processing .shiny-output-error-validation {color:#56687c;}
 .metlip-processing .download-row {display:flex;gap:12px;flex-wrap:wrap;margin:16px 0;}
 .metlip-processing .pca-hover-plot {position:relative;}
+.metlip-processing .intensity-hover-point {
+      position:absolute;z-index:9;pointer-events:none;
+      width:13px;height:13px;border:2px solid #0072b2;border-radius:50%;
+      transform:translate(-50%,-50%);
+      box-shadow:0 0 0 2px rgba(255,255,255,.8);
+    }
 .metlip-processing .pca-hover-label {
       position:absolute;z-index:10;pointer-events:none;
       width:max-content;max-width:min(280px,calc(100% - 16px));
