@@ -7,9 +7,8 @@ empty_plot <- function(message) ggplot2::ggplot() +
 
 # Use the same physical plotting area for every comparison diagnostic. Explicit
 # panel dimensions keep tick labels, captions and facet counts from resizing it.
-# This is display-only: source plots and exported figures retain their layout.
-comparison_display_plot <- function(plot) {
-  device <- grDevices::dev.size("in")
+# Explicit dimensions also reproduce this layout inside an export's plot viewport.
+comparison_display_plot <- function(plot, device = grDevices::dev.size("in")) {
   size <- max(.5, min(device - c(1.2, 2.2)))
   if (!is.null(plot$coordinates$ratio)) {
     # Equal PCA units must remain equal on screen. Pad the shorter visible axis
@@ -24,11 +23,7 @@ comparison_display_plot <- function(plot) {
                       y = mean(y) + c(-.5, .5) * span), expand = FALSE)
     }
   }
-  for (label in c("title", "subtitle")) if (is.character(plot$labels[[label]]))
-    plot$labels[[label]] <- legend_wrap(plot$labels[[label]],
-      width = max(20L, floor((device[1] - .8) * if (label == "title") 10 else 12)))
-  if (is.character(plot$labels$caption)) plot <- plot + ggplot2::labs(
-    caption = legend_wrap(plot$labels$caption, width = max(20L, floor((device[1] - .8) * 14))))
+  plot <- wrap_plot_labels(plot, device)
   plot_without_legend(plot) + ggplot2::theme(
     panel.widths = grid::unit(size, "in"),
     panel.heights = grid::unit(size, "in"),

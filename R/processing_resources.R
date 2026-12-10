@@ -12,9 +12,9 @@ metlip_report_template <- function() {
 
 metlip_processing_dependency <- function() {
   htmltools::htmlDependency(
-    name = "metlip-processing", version = "2.4.7",
+    name = "metlip-processing", version = "2.5.1",
     src = c(file = metlip_processing_resource("www")),
-    script = "plot_zoom.js", stylesheet = "plot_layout.css",
+    script = c("plot_zoom.js", "plot_layout.js"), stylesheet = "plot_layout.css",
     all_files = FALSE
   )
 }

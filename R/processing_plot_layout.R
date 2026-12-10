@@ -2,6 +2,116 @@
 # so Shiny can calculate the coordinate maps used by zoom, hover and selection.
 plot_without_legend <- function(plot) plot + ggplot2::theme(legend.position = "none")
 
+matched_pca_plot <- function(key) key %in% c("pca_scores", "pca_loadings", "pca_biplot", "pca_pairs")
+
+pca_plot_height <- function(key) if (identical(key, "pca_scree")) 750 else 850
+
+pca_plot_size <- function() list(width = 10, height = 8)
+
+plot_profile <- function(key) {
+  if (matched_pca_plot(key) || key %in% c("comparison_left", "comparison_right")) "fixed" else "plain"
+}
+
+plot_display <- function(plot, profile, dimensions = grDevices::dev.size("in")) {
+  if (profile == "fixed") return(comparison_display_plot(plot, dimensions))
+  plot <- wrap_plot_labels(plot, dimensions) + ggplot2::theme(plot.caption.position = "plot")
+  switch(profile,
+    legend = plot_without_legend(plot), plain = plot, stop("Unknown plot layout profile."))
+}
+
+wrap_plot_labels <- function(plot, dimensions) {
+  for (label in c("title", "subtitle")) if (is.character(plot$labels[[label]]))
+    plot$labels[[label]] <- legend_wrap(plot$labels[[label]],
+      width = max(20L, floor((dimensions[1] - .8) * if (label == "title") 10 else 12)))
+  if (is.character(plot$labels$caption)) plot <- plot + ggplot2::labs(
+    caption = legend_wrap(plot$labels$caption, width = max(20L, floor((dimensions[1] - .8) * 14))))
+  plot
+}
+
+export_plot_output <- function(output, key) {
+  htmltools::tagAppendAttributes(output, `data-export-plot` = key)
+}
+
+valid_plot_measurement <- function(x) {
+  is.list(x) && all(vapply(c("width", "height", "container_width"), function(k)
+    is.numeric(x[[k]]) && length(x[[k]]) == 1L && is.finite(x[[k]]) && x[[k]] > 0, logical(1)))
+}
+
+latest_plot_measurement <- function(measurements) {
+  measurements <- Filter(valid_plot_measurement, measurements)
+  if (!length(measurements)) return(NULL)
+  sequence <- vapply(measurements, function(x) {
+    if (is.numeric(x$sequence) && length(x$sequence) == 1L && is.finite(x$sequence)) x$sequence else 0
+  }, numeric(1))
+  measurements[which.max(sequence)]
+}
+
+# CSS pixels / Shiny's logical resolution reproduce its graphics-device size.
+# Device pixel ratio deliberately does not enter this conversion.
+capture_plot_layout <- function(key, plot, measurements = list(), size = list(width = 12, height = 8)) {
+  comparison <- grepl("^comparison_", key)
+  pca <- grepl("^pca_", key)
+  res <- 110
+  profile <- plot_profile(key)
+  reserved <- matched_pca_plot(key)
+  separate <- profile != "plain"
+  measurement <- measurements[[key]]
+  source <- "screen"
+  # A resize on any matched PCA tab supplies the whole group's current canvas.
+  # Hidden tabs must not export stale dimensions from an earlier window size.
+  if (reserved) {
+    latest <- latest_plot_measurement(measurements[matched_pca_plot(names(measurements))])
+    if (length(latest)) {
+      measurement <- latest[[1L]]
+      if (!identical(names(latest), key)) source <- "derived"
+    }
+  }
+  if (!valid_plot_measurement(measurement)) {
+    family <- if (comparison) "^comparison_" else if (pca) "^pca_" else "^(?!pca_|comparison_)"
+    candidates <- measurements[grepl(family, names(measurements), perl = TRUE)]
+    latest <- latest_plot_measurement(candidates)
+    if (length(latest)) {
+      sibling <- latest[[1L]]
+      container <- sibling$container_width
+      has_legend <- separate && !is.null(plot_legend_parts(plot)$legend)
+      right <- pca && container >= 1080 && (reserved || has_legend)
+      measurement <- list(width = container - if (right) 308 else 0,
+        height = if (comparison) 540 else if (!pca) 800 else pca_plot_height(key),
+        container_width = container, legend_position = if (right) "right" else "bottom",
+        legend_width = if (right) 300 else 0, gap = if (pca) 8 else 16)
+      source <- "derived"
+    } else source <- "default"
+  }
+  measured <- valid_plot_measurement(measurement)
+  if (!measured && (is.null(size) || !all(vapply(size[c("width", "height")],
+      function(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x > 0, logical(1)))))
+    stop("Invalid plot dimensions for ", key, ".")
+  width <- if (measured) measurement$width / res else size$width
+  height <- if (measured) measurement$height / res else size$height
+  position <- if (!separate) "none" else if (measured && identical(measurement$legend_position, "bottom")) "bottom" else
+    if (comparison) "bottom" else "right"
+  list(width = width, height = height, res = res, profile = profile,
+    matched_pca = reserved,
+    legend_position = position, reserve_legend = reserved && position == "right",
+    legend_width = if (measured && is.numeric(measurement$legend_width) &&
+      length(measurement$legend_width) == 1L && is.finite(measurement$legend_width) && measurement$legend_width > 0)
+      measurement$legend_width / res else 300 / res,
+    gap = if (pca) 8 / res else 16 / res, source = source)
+}
+
+capture_result_layouts <- function(result, measurements = list()) {
+  result$plot_layouts <- stats::setNames(lapply(names(result$plots), function(key)
+    capture_plot_layout(key, result$plots[[key]], measurements, result$plot_sizes[[key]])), names(result$plots))
+  result$plot_sizes <- lapply(result$plot_layouts, function(x) x[c("width", "height")])
+  result
+}
+
+plot_layout_table <- function(layouts) {
+  if (!length(layouts)) return(data.frame())
+  do.call(rbind, lapply(names(layouts), function(key)
+    data.frame(Plot = key, layouts[[key]], check.names = FALSE, row.names = NULL)))
+}
+
 legend_wrap <- function(labels, width = 32L) {
   if (is.expression(labels) || is.language(labels)) return(labels)
   vapply(as.character(labels), function(label) {
@@ -185,10 +295,62 @@ save_pca_pdf <- function(file, plot, width = 10, height = 8) {
   invisible(file)
 }
 
-save_result_pdf <- function(file, plot, width, height, pca = FALSE) {
-  if (pca) save_pca_pdf(file, plot, width, height) else
+save_result_pdf <- function(file, plot, width, height, pca = FALSE, layout = NULL) {
+  if (!is.null(layout)) save_plot_snapshot(file, plot, layout) else if (pca) save_pca_pdf(file, plot, width, height) else
     ggplot2::ggsave(file, plot, device = "pdf", width = width, height = height,
       limitsize = FALSE, useDingbats = FALSE)
+}
+
+# The analytical canvas always keeps its captured size. Legends occupy additional
+# space, or continuation pages, never space taken away from that canvas.
+plot_legend_fits <- function(parts, layout) {
+  !is.null(parts$legend) && if (identical(layout$legend_position, "right"))
+    parts$height <= layout$height - .2 && parts$width <= layout$legend_width - .1 else
+    parts$height <= 260 / layout$res && parts$width <= layout$width - .2
+}
+
+save_plot_snapshot <- function(file, plot, layout) {
+  width <- layout$width; height <- layout$height
+  display <- plot_display(plot, layout$profile, c(width, height))
+  if (layout$profile == "plain") {
+    ggplot2::ggsave(file, display, device = "pdf", width = width, height = height,
+      limitsize = FALSE, useDingbats = FALSE, bg = "white")
+    return(invisible(file))
+  }
+  parts <- plot_legend_parts(plot)
+  right <- identical(layout$legend_position, "right")
+  # Keep matched PCA PDF pages the same size on narrow layouts too. Bottom
+  # legends continue on their own pages rather than changing the figure height.
+  fits <- plot_legend_fits(parts, layout) && !(isTRUE(layout$matched_pca) && !right)
+  extra_width <- if (right && (fits || isTRUE(layout$reserve_legend))) layout$legend_width + layout$gap else 0
+  extra_height <- if (!right && fits) parts$height + layout$gap + .1 else 0
+  # Leave sufficient width for continuation legends even on a narrow screen.
+  page_width <- max(width + extra_width, if (!fits && !is.null(parts$legend)) parts$width + .4 else 0)
+  grDevices::pdf(file, width = page_width, height = height + extra_height,
+    bg = "white", useDingbats = FALSE, paper = "special")
+  on.exit(grDevices::dev.off(), add = TRUE)
+  grid::grid.newpage()
+  print(display, newpage = FALSE, vp = grid::viewport(x = 0, y = grid::unit(extra_height, "in"),
+    width = grid::unit(width, "in"), height = grid::unit(height, "in"), just = c("left", "bottom")))
+  if (fits) {
+    grid::pushViewport(grid::viewport(
+      x = grid::unit(if (right) width + layout$gap else .05, "in"),
+      y = grid::unit(if (right) height - .05 else parts$height + .05, "in"),
+      width = grid::unit(parts$width, "in"), height = grid::unit(parts$height, "in"), just = c("left", "top")))
+    grid::grid.draw(parts$legend); grid::popViewport()
+  } else if (!is.null(parts$legend)) {
+    pages <- paginate_legend_guides(parts$guides, max(.5, height + extra_height - 1))
+    for (i in seq_along(pages)) {
+      grid::grid.newpage()
+      grid::grid.text(paste0("Plot legend - ", i, " / ", length(pages)), x = .05, y = .96,
+        just = "left", gp = grid::gpar(fontsize = 12, fontface = "bold"))
+      g <- pages[[i]]; size <- legend_inches(g)
+      grid::pushViewport(grid::viewport(x = .05, y = .9,
+        width = grid::unit(size["width"], "in"), height = grid::unit(size["height"], "in"), just = c("left", "top")))
+      grid::grid.draw(g); grid::popViewport()
+    }
+  }
+  invisible(file)
 }
 
 write_legend_images <- function(parts, directory, stem, dpi = 110) {

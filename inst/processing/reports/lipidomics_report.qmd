@@ -163,6 +163,19 @@ if (!processing_skipped) {
 
 PQN uses common-total prescaling, a feature-wise median reference, and division by each sample's median feature/reference quotient. The recorded reference population identifies the samples used. Sample normalization can remove global biological shifts; aligned distributions and tight QC clusters alone do not establish biological preservation. The descriptive RSD threshold is not a universal acceptance criterion.
 
+```{r, results='asis'}
+if (!processing_skipped && !is.null(r$comparison_view)) {
+  cat("\n\n## Current exploratory comparison {#current-comparison}\n\n")
+  report_note("These are the current left and right dashboard views, including display settings and zoom. They may differ from the committed workflow. PCA views use separate fitted bases; coordinates are not directly comparable across workflows.")
+  report_figures(r, c("comparison_left", "comparison_right"))
+  for (name in names(r$comparison_view$plot_errors))
+    report_note(paste(report_label(name), ":", r$comparison_view$plot_errors[[name]]))
+  report_details_start("Comparison display settings")
+  report_table(r$comparison_view$settings, caption = "Captured comparison settings", max_rows = Inf)
+  report_details_end()
+}
+```
+
 ## PCA {#pca-results}
 
 PCA describes variation in the selected analysis matrix. Scores locate samples in component space; loadings describe feature contributions. PCA separation is exploratory and is not a significance test. Metadata colors and shapes, including pathway annotations, affect the display only.
@@ -256,7 +269,7 @@ if (is.null(r$data_index)) {
   }
 }
 # Keep the retired factors key here so older snapshots cannot display it as an additional figure.
-known <- c("intensity_threshold_sensitivity", "per_sample_detection_counts", "per_lipid_missingness", "factors", "density", "rle", "distribution", "qc_rsd", "pca_scores", "pca_scree", "pca_loadings", "pca_biplot", "pca_pairs")
+known <- c("intensity_threshold_sensitivity", "per_sample_detection_counts", "per_lipid_missingness", "factors", "density", "rle", "distribution", "qc_rsd", "pca_scores", "pca_scree", "pca_loadings", "pca_biplot", "pca_pairs", "comparison_left", "comparison_right")
 report_figures(r, setdiff(r$plots$key, known))
 ```
 
@@ -271,7 +284,7 @@ report_figures(r, setdiff(r$plots$key, known))
 
 ```{r, results='asis'}
 report_note(paste("App version:", report_value(r$app_version), "| Snapshot template version:", report_value(r$template_version),
-  "| Presentation template: 0.13.1"))
+  "| Presentation template: 0.14.0"))
 report_emit(tags$details(class = "report-details", tags$summary("Recorded processing log"),
   tags$pre(report_value(r$messages))))
 report_emit(tags$details(class = "report-details", tags$summary("Analysis R session"),

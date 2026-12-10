@@ -1,5 +1,5 @@
 # Portable report snapshots and Quarto rendering. No Shiny state is read here.
-REPORT_TEMPLATE_VERSION <- "0.13.1"
+REPORT_TEMPLATE_VERSION <- "0.14.0"
 
 report_quarto_locations <- function() {
   if (.Platform$OS.type == "windows") {
@@ -123,7 +123,8 @@ report_plot_catalog <- function(result) {
     density = "Intensity distributions", rle = "Relative log intensity (RLE)", distribution = "Sample intensity summaries",
     qc_rsd = "QC precision",
     pca_scores = "PCA sample scores", pca_loadings = "PCA lipid loadings", pca_scree = "PCA explained variance",
-    pca_biplot = "PCA biplot", pca_pairs = "PCA scores pairs")
+    pca_biplot = "PCA biplot", pca_pairs = "PCA scores pairs",
+    comparison_left = "Current comparison: left view", comparison_right = "Current comparison: right view")
   if (is.list(result$selected_pca) && !inherits(result$selected_pca, "error")) titles["pca_scree"] <- paste("PCA", tolower(pca_variance_label(result$selected_pca)))
   labels <- unname(titles[keys])
   labels[is.na(labels)] <- gsub("_", " ", keys[is.na(labels)])
@@ -142,6 +143,8 @@ report_plot_catalog <- function(result) {
     pca_pairs = "Sample scores across the displayed component pairs. Columns identify x components and rows identify y components. Diagonal percentages use the recorded variance basis; no correlation tests are performed.")
   explanations <- unname(descriptions[keys])
   explanations[is.na(explanations)] <- "Additional recorded figure. Its axes and original caption identify the measurement and scope."
+  explanations[grepl("^comparison_", keys)] <- paste("Current exploratory comparison view, with the recorded diagnostic, workflow, metadata mappings, sample filters and zoom.",
+    "These settings may differ from the committed workflow. Each PCA view uses its own fitted basis.")
   data.frame(key = keys, title = analysis_text(labels, result),
     explanation = explanations,
     stringsAsFactors = FALSE)
@@ -180,7 +183,7 @@ report_pca_snapshot <- function(result) {
   list(available = TRUE, variance_label = pca_variance_label(fit), settings = report_setting_values(fit$settings),
     plot_settings = if (length(result$pca_view)) report_setting_values(result$pca_view) else
       data.frame(Setting = character(), Value = character()),
-    plot_errors = result$pca_plot_errors,
+    plot_errors = result$pca_plot_errors, zoom = result$pca_snapshot$zoom,
     variance = report_plain_table(pca_variance_table(fit)),
     scores_preview = preview(scores, c("Acquired_Sample_ID", "metadata__.Role", "metadata__.Imputed_fraction")),
     loadings_preview = preview(loadings, c("Lipid", "Metabolite", "PC1", "PC2",
@@ -209,6 +212,9 @@ write_report_source <- function(result, directory, template_path = metlip_report
   if (!"qc_rsd" %in% catalog$key) unlink(file.path(figure_directory, "qc_rsd.png"))
   catalog$path <- if (nrow(catalog)) paste0("figures/", analysis_text(catalog$key, terms$id), ".png") else character()
   catalog$display_width <- integer(nrow(catalog))
+  catalog$display_height <- integer(nrow(catalog))
+  catalog$layout <- vector("list", nrow(catalog))
+  catalog$legend_inline <- logical(nrow(catalog))
   catalog$legend_paths <- vector("list", nrow(catalog))
   for (i in seq_len(nrow(catalog))) {
     key <- catalog$key[i]
@@ -217,23 +223,22 @@ write_report_source <- function(result, directory, template_path = metlip_report
         any(!is.finite(c(size$width, size$height))) || any(c(size$width, size$height) <= 0))
       stop("Invalid report plot dimensions for ", key, ".")
     plot <- result$plots[[key]]
-    # Report-only wording: preserve the original plots and all numerical exports.
-    if (key %in% c("rle", "distribution")) plot <- plot + ggplot2::labs(
-      caption = "Offsets may be technical or biological. Distribution alignment alone does not establish biological preservation.")
-    if (key == "rle") plot <- plot + ggplot2::labs(title = "Relative log intensity (RLE)")
-    if (key == "qc_rsd" && (nzchar(result$comparison$config$pool) || nzchar(result$comparison$config$batch)))
-      plot <- plot + ggplot2::labs(y = "Fraction of eligible feature/pool/batch combinations")
-    if (grepl("^pca_", key)) {
+    layout <- result$plot_layouts[[key]]
+    if (is.null(layout)) layout <- capture_plot_layout(key, plot, size = size)
+    if (layout$profile != "plain") {
       parts <- plot_legend_parts(plot)
-      plot <- parts$plot
       catalog$legend_paths[[i]] <- paste0("figures/", write_legend_images(parts,
-        figure_directory, analysis_text(key, terms$id)))
+        figure_directory, analysis_text(key, terms$id), dpi = layout$res))
       if (is.null(parts$legend)) catalog$legend_paths[[i]] <- character()
+      catalog$legend_inline[i] <- identical(layout$legend_position, "right") && plot_legend_fits(parts, layout)
     }
+    plot <- plot_display(plot, layout$profile, c(layout$width, layout$height))
     ggplot2::ggsave(file.path(directory, catalog$path[i]), plot = plot,
-      device = "png", width = size$width, height = size$height, units = "in",
-      dpi = 110, bg = "white", limitsize = FALSE)
-    catalog$display_width[i] <- as.integer(max(800, round(size$width * 85)))
+      device = "png", width = layout$width, height = layout$height, units = "in",
+      dpi = layout$res, bg = "white", limitsize = FALSE)
+    catalog$display_width[i] <- as.integer(round(layout$width * layout$res))
+    catalog$display_height[i] <- as.integer(round(layout$height * layout$res))
+    catalog$layout[[i]] <- layout
   }
 
   wide <- result$normalized_wide
@@ -245,7 +250,7 @@ write_report_source <- function(result, directory, template_path = metlip_report
   # Deliberately copy only plain tables and scalar metadata. A full result can
   # contain live upload paths in its signature and environments inside ggplots.
   payload <- list(
-    schema_version = 5L,
+    schema_version = 6L,
     processing_skipped = identical(result$settings$processing_mode, "skip"),
     supplied_preview = supplied_preview,
     analysis_error = result$analysis_error,
@@ -286,6 +291,7 @@ write_report_source <- function(result, directory, template_path = metlip_report
     normalized_preview = preview,
     normalized_dimensions = c(features = nrow(wide), samples = max(0L, ncol(wide) - 1L)),
     pca = report_pca_snapshot(result),
+    comparison_view = result$comparison_view,
     plots = catalog,
     density_bandwidth = if (is.numeric(result$density_bandwidth) && length(result$density_bandwidth) == 1L &&
       is.finite(result$density_bandwidth)) unname(result$density_bandwidth) else NULL,

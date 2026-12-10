@@ -637,7 +637,10 @@ pca_loadings_export <- function(pca) {
   export_feature_table(pathway_export_features(pca$loadings, pca$pathway_annotation), pca, "Lipid")
 }
 
-write_pca_bundle <- function(pca, directory, view = NULL, zoom = list()) {
+write_pca_bundle <- function(pca, directory, view = NULL, zoom = list(), snapshot = NULL, layouts = NULL) {
+  if (!is.null(snapshot)) {
+    pca <- snapshot$fit; view <- snapshot$view; zoom <- snapshot$zoom
+  }
   dir.create(directory, recursive = TRUE, showWarnings = FALSE)
   for (folder in c("tables", "plots", "model"))
     dir.create(file.path(directory, folder), showWarnings = FALSE)
@@ -709,32 +712,50 @@ write_pca_bundle <- function(pca, directory, view = NULL, zoom = list()) {
       paste0(kind, "_zoom_", c("xmin", "xmax", "ymin", "ymax", "facets")))
   }))
   write_table(as_settings(c(view[!grepl("^biplot_", names(view))], biplot_settings, as.list(zoom_settings))), "PCA_plot_settings.csv")
-  plots <- list(scree = pca_scree_plot(pca))
-  if (length(pcs)) {
-    plots$scores <- pca_scores_plot(pca, view$x, view$y, view$color, view$mode, view$labels, shape = view$shape)
-    plots$loadings <- pca_loadings_plot(pca, view$x, view$y, view$top_n, view$feature_color, view$feature_mode, view$feature_shape)
-    unlink(file.path(directory, paste0("PCA_", c("scores", "loadings"), "_status.txt")))
-  } else {
-    unlink(file.path(directory, "plots", paste0("PCA_", c("scores", "loadings"), ".pdf")))
-    for (kind in c("scores", "loadings")) writeLines(
-      "Plot omitted: no PCs meet the 5% cutoff. Full tables and the fitted model are retained.",
-      file.path(directory, paste0("PCA_", kind, "_status.txt")))
+  if (is.null(snapshot)) {
+    plots <- list(scree = pca_scree_plot(pca))
+    if (length(pcs)) {
+      plots$scores <- pca_scores_plot(pca, view$x, view$y, view$color, view$mode, view$labels, shape = view$shape)
+      plots$loadings <- pca_loadings_plot(pca, view$x, view$y, view$top_n, view$feature_color, view$feature_mode, view$feature_shape)
+      unlink(file.path(directory, paste0("PCA_", c("scores", "loadings"), "_status.txt")))
+    } else {
+      unlink(file.path(directory, "plots", paste0("PCA_", c("scores", "loadings"), ".pdf")))
+      for (kind in c("scores", "loadings")) writeLines(
+        "Plot omitted: no PCs meet the 5% cutoff. Full tables and the fitted model are retained.",
+        file.path(directory, paste0("PCA_", kind, "_status.txt")))
+    }
+    if (!inherits(biplot, "error")) plots$biplot <- pca_biplot_plot(biplot)
+    if (length(view$pairs) >= 2L) {
+      plots$pairs <- pca_pairs_plot(pca, view$pairs, view$color, view$mode, shape = view$shape)
+      unlink(file.path(directory, "PCA_pairs_status.txt"))
+    } else {
+      unlink(file.path(directory, "plots", "PCA_pairs.pdf"))
+      writeLines("Pairs plot omitted: fewer than two selected PCs meet the 5% cutoff.", file.path(directory, "PCA_pairs_status.txt"))
+    }
   }
-  if (!inherits(biplot, "error")) plots$biplot <- pca_biplot_plot(biplot)
-  if (length(view$pairs) >= 2L) {
-    plots$pairs <- pca_pairs_plot(pca, view$pairs, view$color, view$mode, shape = view$shape)
-    unlink(file.path(directory, "PCA_pairs_status.txt"))
-  } else {
-    unlink(file.path(directory, "plots", "PCA_pairs.pdf"))
-    writeLines("Pairs plot omitted: fewer than two selected PCs meet the 5% cutoff.", file.path(directory, "PCA_pairs_status.txt"))
+  if (!is.null(snapshot)) {
+    plots <- snapshot$plots
+    names(plots) <- sub("^pca_", "", names(plots))
+    for (key in names(snapshot$plot_errors)) {
+      kind <- sub("^pca_", "", key)
+      unlink(file.path(directory, "plots", paste0("PCA_", kind, ".pdf")))
+      writeLines(snapshot$plot_errors[[key]], file.path(directory, paste0("PCA_", kind, "_status.txt")))
+    }
+  } else plots <- lapply(names(plots), function(kind) comparison_zoom_plot(plots[[kind]], zoom[[kind]])) |>
+    stats::setNames(names(plots))
+  used_layouts <- list()
+  for (name in names(plots)) {
+    key <- paste0("pca_", name)
+    layout <- layouts[[key]]
+    if (is.null(layout)) layout <- capture_plot_layout(key, plots[[name]], size = pca_plot_size())
+    used_layouts[[key]] <- layout
+    save_plot_snapshot(file.path(directory, "plots", paste0("PCA_", name, ".pdf")), plots[[name]], layout)
+    unlink(file.path(directory, paste0("PCA_", name, "_status.txt")))
   }
-  for (name in names(plots)) save_pca_pdf(file.path(directory, "plots", paste0("PCA_", name, ".pdf")),
-    plot = if (is.null(zoom[[name]])) plots[[name]] else comparison_zoom_plot(plots[[name]], zoom[[name]]),
-    width = if (name == "pairs") 12 else 10,
-    height = if (name == "pairs") 11 else 8)
+  write_table(plot_layout_table(used_layouts), "PCA_plot_layouts.csv")
   writeLines(c(paste(analysis_terms(pca)$label, "exploratory PCA"), "",
     "Folder guide: tables/ contains CSV results and settings; plots/ contains PDF figures; model/ contains the saved R model.", "",
-    "PDFs retain each PCA tab figure's current zoom. tables/PCA_plot_settings.csv records the limits and focused pairs cell.",
+    "PDFs retain each figure's captured canvas proportions, layout and zoom. tables/PCA_plot_settings.csv records the limits and focused pairs cell; tables/PCA_plot_layouts.csv records dimensions and their source.",
     "Zoom changes the visible window only; tables and the saved model contain the complete fitted results.", "",
     "Scores, loadings and biplot full views use dashed zero lines and ranges symmetric about zero. Zoom may move the origin outside the visible window; Reset zoom restores it.",
     "Scores and loadings share PC directions and explained-variance labels but use different numerical units. Axis centering changes the display only, not PCA preprocessing or results.",
@@ -767,7 +788,7 @@ write_pca_bundle <- function(pca, directory, view = NULL, zoom = list()) {
     "For prediction, apply the same upstream processing and selected transformation, then predict(saved$model, newdata).",
     "Do not center/scale again before predict; prcomp applies the saved center/scale internally.",
     "A model intended for prediction requires training-only fitting of preprocessing and independent validation.",
-    "The HTML report includes the committed-workflow overview; full PCA artifacts are provided here.",
+    "The HTML report includes the same captured PCA figures and display settings; full PCA tables and model are provided here.",
     "", "References:",
     "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/prcomp.html",
     "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/biplot.princomp.html",
@@ -798,11 +819,11 @@ pca_ui <- function(id) {
   ns <- shiny::NS(id)
   zoom_controls <- function(kind) shiny::div(class = "download-row",
     shiny::actionButton(ns(paste0(kind, "_reset")), "Reset zoom"))
-  figure <- function(output_id, kind, height, hover = NULL) htmltools::tagAppendAttributes(legend_figure_ui(htmltools::tagAppendAttributes(shiny::plotOutput(ns(output_id), height = height,
+  figure <- function(output_id, kind, height = paste0(pca_plot_height(paste0("pca_", kind)), "px"), hover = NULL) htmltools::tagAppendAttributes(legend_figure_ui(htmltools::tagAppendAttributes(export_plot_output(shiny::plotOutput(ns(output_id), height = height,
     brush = shiny::brushOpts(ns(paste0(kind, "_brush")), resetOnNew = TRUE),
-    dblclick = ns(paste0(kind, "_dblclick")), hover = hover),
+    dblclick = ns(paste0(kind, "_dblclick")), hover = hover), paste0("pca_", kind)),
     `data-zoom-complete` = ns(paste0(kind, "_brush_end"))), ns(paste0(kind, "_legend_ui")), height),
-    class = if (kind %in% c("scores", "loadings")) "pca-figure pca-matched-figure" else "pca-figure")
+    class = if (matched_pca_plot(paste0("pca_", kind))) "pca-figure pca-matched-figure" else "pca-figure")
   shiny::tagList(
     shiny::p("With processing enabled, enter a selection rationale and commit your workflow in Compare preprocessing to open PCA. Prepared data: choose Skip processing in the sidebar, review inputs, then Load prepared data. PCA and downloads use the sidebar adjustments immediately; all default to None."),
     shiny::uiOutput(ns("status")),
@@ -820,11 +841,11 @@ pca_ui <- function(id) {
     shiny::helpText("Choose color and shape independently for Scores, Biplot and Pairs. All metadata fields except the matching ID are available, including names with spaces. Automatic color uses a gradient for numeric values; choose Categorical for numeric group codes or batch labels. Shape always treats values as categories (maximum 12; a few categories are easier to distinguish). Missing color is grey; missing shape is a cross. Neither mapping changes the fit."),
     shiny::helpText("Hover over a point in Scores, Biplot or Pairs to see its sample ID."),
     shiny::helpText("Dashed lines mark zero in Scores, Loadings and Biplot. Their full views are centered on the origin. Scores and loadings use the same selected PCs but different numerical units; compare direction and sign, not numerical distances between the plots. Percentages describe centered variance, or uncentered sums of squares when centering is off. Loadings are shown as points; the Biplot shows arrows."),
-    shiny::helpText("Drag a box to zoom. Double-click or click Reset zoom to restore the full view. Each figure keeps its own zoom; in Pairs, zoom focuses the selected PC pair. PDF downloads include the current zoom."),
+    shiny::helpText("Drag a box to zoom. Double-click or click Reset zoom to restore the full view. Each figure keeps its own zoom; in Pairs, zoom focuses the selected PC pair. Downloads and reports retain the plot proportions, display settings and zoom. Long legends continue separately."),
     shiny::tabsetPanel(id = ns("plot_tab"),
       shiny::tabPanel("Scores", value = "scores", shiny::checkboxInput(ns("labels"), "Label samples (overlapping labels may be omitted)", FALSE),
         shiny::div(class = "pca-hover-plot",
-          figure("scores", "scores", "850px",
+          figure("scores", "scores",
             hover = shiny::hoverOpts(ns("scores_hover"), delay = 100, nullOutside = TRUE)),
           shiny::uiOutput(ns("scores_tooltip"))), zoom_controls("scores")),
       shiny::tabPanel("Loadings", value = "loadings",
@@ -834,7 +855,7 @@ pca_ui <- function(id) {
           shiny::column(4, shiny::selectInput(ns("feature_shape"), "Shape loadings by pathway", c("None" = "")))),
         shiny::helpText("Upload optional pathway annotations above to enable these fields. Shape supports at most 12 categories; condensed categories work well. Missing color is grey; missing shape is a cross. Top features retain their category colors and use larger points."),
         shiny::numericInput(ns("top_n"), "Highlight / label top features on selected axes", 15, min = 0, max = 100, step = 1),
-        figure("loadings", "loadings", "850px"), zoom_controls("loadings")),
+        figure("loadings", "loadings"), zoom_controls("loadings")),
       shiny::tabPanel("Biplot", value = "biplot",
         shiny::fluidRow(
           shiny::column(6, shiny::selectInput(ns("biplot_feature_color"), "Color feature arrows by pathway", c("None" = ""))),
@@ -847,16 +868,16 @@ pca_ui <- function(id) {
         shiny::checkboxInput(ns("biplot_labels"), "Label samples (overlapping labels may be omitted)", FALSE),
         shiny::helpText("Top features are ranked by the sum of squared rotation coefficients on the selected PCs. This is a display ranking. Additional selections are always included; choose 0 for manual-only arrows. The positive multiplier expands all arrows equally relative to automatic scaling."),
         shiny::div(class = "pca-hover-plot",
-          figure("biplot", "biplot", "850px",
+          figure("biplot", "biplot",
             hover = shiny::hoverOpts(ns("biplot_hover"), delay = 100, nullOutside = TRUE)),
           shiny::uiOutput(ns("biplot_tooltip"))), zoom_controls("biplot")),
       shiny::tabPanel("Pairs", value = "pairs", shiny::selectizeInput(ns("pairs"), "Components for scores pairs plot (2 to 6)", choices = character(),
         multiple = TRUE, options = list(maxItems = 6)),
         shiny::div(class = "pca-hover-plot",
-          figure("pairs_plot", "pairs", "1100px",
+          figure("pairs_plot", "pairs",
             hover = shiny::hoverOpts(ns("pairs_hover"), delay = 100, nullOutside = TRUE)),
           shiny::uiOutput(ns("pairs_tooltip"))), zoom_controls("pairs")),
-      shiny::tabPanel("Component contributions", value = "scree", figure("scree", "scree", "750px"), zoom_controls("scree"),
+      shiny::tabPanel("Component contributions", value = "scree", figure("scree", "scree"), zoom_controls("scree"),
         shiny::tableOutput(ns("variance"))),
       shiny::tabPanel("Tables", value = "tables", shiny::h4("Sample scores and metadata"), table_output(ns("scores_table")),
         shiny::uiOutput(ns("loadings_heading")), table_output(ns("loadings_table")),
@@ -881,13 +902,14 @@ apply_pca_snapshot <- function(result, snapshot) {
   result$pathway_annotation <- snapshot$pathway_annotation
   result$pca_view <- snapshot$view
   result$pca_plot_errors <- snapshot$plot_errors
+  result$pca_snapshot <- snapshot
   result$plots <- c(result$plots[!grepl("^pca_", names(result$plots))], snapshot$plots)
-  sizes <- lapply(snapshot$plots, function(p) list(width = 12, height = 8))
+  sizes <- lapply(snapshot$plots, function(p) pca_plot_size())
   result$plot_sizes <- c(result$plot_sizes[!grepl("^pca_", names(result$plot_sizes))], sizes)
   result
 }
 
-pca_server <- function(id, current_result, base_result = NULL) {
+pca_server <- function(id, current_result, base_result = NULL, plot_geometry = function() list()) {
   shiny::moduleServer(id, function(input, output, session) {
     annotation_result <- shiny::reactive({
       tryCatch(if (!is.null(base_result)) base_result() else current_result(), shiny.silent.error = function(e) NULL)
@@ -1103,11 +1125,11 @@ pca_server <- function(id, current_result, base_result = NULL) {
       pca_hover_tooltip(biplot_plot(), hover$biplot)
     })
     # Return ggplot objects so Shiny exposes their data coordinate maps.
-    output$scores <- shiny::renderPlot(comparison_display_plot(score_plot()), res = 110, execOnResize = TRUE)
-    output$loadings <- shiny::renderPlot(comparison_display_plot(draw("loadings")), res = 110, execOnResize = TRUE)
-    output$biplot <- shiny::renderPlot(plot_without_legend(biplot_plot()), res = 110)
-    output$pairs_plot <- shiny::renderPlot(plot_without_legend(pairs_plot()), res = 110)
-    output$scree <- shiny::renderPlot(draw("scree"), res = 110)
+    output$scores <- shiny::renderPlot(plot_display(score_plot(), "fixed"), res = 110, execOnResize = TRUE)
+    output$loadings <- shiny::renderPlot(plot_display(draw("loadings"), "fixed"), res = 110, execOnResize = TRUE)
+    output$biplot <- shiny::renderPlot(plot_display(biplot_plot(), plot_profile("pca_biplot")), res = 110, execOnResize = TRUE)
+    output$pairs_plot <- shiny::renderPlot(plot_display(pairs_plot(), plot_profile("pca_pairs")), res = 110, execOnResize = TRUE)
+    output$scree <- shiny::renderPlot(plot_display(draw("scree"), "plain"), res = 110, execOnResize = TRUE)
     for (kind in plot_kinds) local({
       k <- kind
       bind_plot_legend(output, session, k, shiny::reactive(draw(k)))
@@ -1139,14 +1161,15 @@ pca_server <- function(id, current_result, base_result = NULL) {
     output$download_plot <- shiny::downloadHandler(filename = function() metlip_download_name(paste0("PCA_", input$plot_tab, ".pdf"), current_result()$metlip_id), content = function(file) {
       export_fit()
       plot <- draw(input$plot_tab)
-      save_pca_pdf(file, plot = plot, width = if (input$plot_tab == "pairs") 12 else 10,
-        height = if (input$plot_tab == "pairs") 11 else 8)
+      layout <- capture_plot_layout(paste0("pca_", input$plot_tab), plot, plot_geometry(), pca_plot_size())
+      save_plot_snapshot(file, plot, layout)
     })
     output$download_bundle <- shiny::downloadHandler(filename = function() metlip_download_name("PCA_results.zip", current_result()$metlip_id), content = function(file) {
       folder <- tempfile("pca_export_"); dir.create(folder)
       on.exit(unlink(folder, recursive = TRUE), add = TRUE)
       tryCatch({
-        write_pca_bundle(export_fit(), folder, export_view(), shiny::reactiveValuesToList(zoom))
+        s <- pca_snapshot()
+        write_pca_bundle(s$fit, folder, snapshot = s, layouts = snapshot_layouts(s))
         write_zip_bundle(file, folder)
       }, error = function(e) {
         shiny::showNotification(paste("PCA export failed:", conditionMessage(e)), type = "error", duration = 15)
@@ -1155,13 +1178,13 @@ pca_server <- function(id, current_result, base_result = NULL) {
     }, contentType = "application/zip")
     # Called at download time, capturing the same fit/settings as the PCA tab.
     # A PCA failure must not block the existing processing result exports.
-    export_bundle <- function(directory) {
+    export_bundle <- function(directory, snapshot = pca_snapshot(), layouts = snapshot_layouts(snapshot)) {
       staged <- tempfile("pca_export_")
       on.exit(unlink(staged, recursive = TRUE), add = TRUE)
       tryCatch({
         # Finish tables, model and plots before touching the complete archive's
         # PCA folder, which can already contain committed analysis tables.
-        write_pca_bundle(export_fit(), staged, export_view(), shiny::reactiveValuesToList(zoom))
+        write_pca_bundle(snapshot$fit, staged, snapshot = snapshot, layouts = layouts)
         for (path in list.files(staged, recursive = TRUE)) {
           target <- file.path(directory, path)
           dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE)
@@ -1177,17 +1200,23 @@ pca_server <- function(id, current_result, base_result = NULL) {
     }
     # Main results and reports consume this exact fit, avoiding a stale study-only
     # model after the user changes QC handling. The comparison tab keeps its own fit.
-    attr(export_bundle, "snapshot") <- shiny::reactive({
+    pca_snapshot <- shiny::reactive({
       if (is.null(tryCatch(current_result(), shiny.silent.error = function(e) NULL))) return(NULL)
       state <- fit_state()
       if (!is.null(state$error)) return(list(fit = simpleError(state$error), pathway_annotation = pathways$annotation(), view = list(), plots = list(), plot_errors = list()))
-      plots <- lapply(c("scores", "loadings", "scree"), function(kind)
+      plots <- lapply(plot_kinds, function(kind)
         tryCatch(draw(kind), error = identity))
-      names(plots) <- paste0("pca_", c("scores", "loadings", "scree"))
+      names(plots) <- paste0("pca_", plot_kinds)
       failed <- vapply(plots, inherits, logical(1), "error")
-      list(fit = display_fit(), pathway_annotation = pathways$annotation(), view = export_view(), plots = plots[!failed],
+      list(fit = display_fit(), pathway_annotation = pathways$annotation(), view = export_view(),
+        zoom = shiny::reactiveValuesToList(zoom), plots = plots[!failed],
         plot_errors = lapply(plots[failed], conditionMessage))
     })
+    snapshot_layouts <- function(snapshot) {
+      capture_result_layouts(list(plots = snapshot$plots,
+        plot_sizes = lapply(snapshot$plots, function(p) pca_plot_size())), plot_geometry())$plot_layouts
+    }
+    attr(export_bundle, "snapshot") <- pca_snapshot
     export_bundle
   })
 }

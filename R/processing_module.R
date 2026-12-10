@@ -281,7 +281,8 @@ metlip_processing_server <- function(id) {
         "Review inputs, approve any exclusions, then run processing or load prepared data to see results."))
       r
     })
-    comparison <- comparison_server("compare", base_result)
+    plot_geometry <- shiny::reactive(input$plot_geometry %||% list())
+    comparison <- comparison_server("compare", base_result, plot_geometry)
     selected_workflow <- shiny::reactive({
       r <- base_result()
       if (is_prepared_result(r)) {
@@ -309,10 +310,17 @@ metlip_processing_server <- function(id) {
         shiny::updateTabsetPanel(session, "tabs", selected = if (is.null(ready_base)) "review" else "compare")
       }
     })
-    export_current_pca <- pca_server("pca", selected_workflow, base_result)
+    export_current_pca <- pca_server("pca", selected_workflow, base_result, plot_geometry)
     current_result <- shiny::reactive({
       apply_pca_snapshot(selected_workflow(), attr(export_current_pca, "snapshot")())
     })
+    # Read geometry only at export time: a resize must not invalidate analysis or
+    # rebuild plot UIs. One captured result supplies every file in an archive.
+    export_result <- function() {
+      r <- current_result()
+      if (!is_prepared_result(r)) r <- apply_comparison_snapshot(r, comparison$snapshot())
+      capture_result_layouts(r, plot_geometry())
+    }
     # Processing diagnostics do not require a committed normalization workflow.
     qc_result <- shiny::reactive({
       r <- tryCatch(base_result(), shiny.silent.error = function(e) NULL)
@@ -650,17 +658,20 @@ metlip_processing_server <- function(id) {
       p <- selected_qc_plot()
       if (identical(p$name, "intensity_threshold_sensitivity")) return(
         shiny::div(class = "pca-hover-plot intensity-hover-plot",
-          shiny::plotOutput(ns("qc_plot"), height = "800px",
+          export_plot_output(shiny::plotOutput(ns("qc_plot"), height = "800px",
             hover = shiny::hoverOpts(ns("intensity_hover"), delay = 30,
-              delayType = "throttle", nullOutside = TRUE)),
+              delayType = "throttle", nullOutside = TRUE)), p$name),
           shiny::uiOutput(ns("intensity_tooltip"))))
-      figure <- shiny::plotOutput(ns("qc_plot"), height = "800px")
-      if (grepl("^pca_", p$name)) legend_figure_ui(figure, ns("qc_legend_ui"), "800px") else figure
+      height <- if (grepl("^pca_", p$name)) paste0(pca_plot_height(p$name), "px") else "800px"
+      figure <- export_plot_output(shiny::plotOutput(ns("qc_plot"), height = height), p$name)
+      if (grepl("^pca_", p$name)) htmltools::tagAppendAttributes(
+        legend_figure_ui(figure, ns("qc_legend_ui"), height),
+        class = if (matched_pca_plot(p$name)) "pca-figure pca-matched-figure" else "pca-figure") else figure
     })
     output$qc_plot <- shiny::renderPlot({
       p <- selected_qc_plot()
-      if (grepl("^pca_", p$name)) plot_without_legend(p$plot) else p$plot
-    }, res = 110)
+      plot_display(p$plot, plot_profile(p$name))
+    }, res = 110, execOnResize = TRUE)
     # Only the overlay depends on mouse movement. Neither processing/settings
     # nor the underlying plot is invalidated by exploration.
     output$intensity_tooltip <- shiny::renderUI({
@@ -678,8 +689,7 @@ metlip_processing_server <- function(id) {
       metlip_download_name(paste0(name, ".pdf"), qc_result()$metlip_id)
     }, content = function(file) {
       p <- selected_qc_plot()
-      save_result_pdf(file, plot = p$plot, width = p$size$width,
-        height = p$size$height, pca = grepl("^pca_", p$name))
+      save_plot_snapshot(file, p$plot, capture_plot_layout(p$name, p$plot, plot_geometry(), p$size))
     })
     result_tables <- shiny::reactive(result_table_catalog(current_result()))
     output$results_panel <- shiny::renderUI({
@@ -814,7 +824,7 @@ metlip_processing_server <- function(id) {
       stop(e)
     }
     output$download_report <- shiny::downloadHandler(filename = function() metlip_download_name(paste0(analysis_terms(current_result())$file_prefix, "_report.html"), current_result()$metlip_id), content = function(file) {
-      r <- current_result()
+      r <- export_result()
       folder <- tempfile(paste0(analysis_terms(r)$file_prefix, "_report_"))
       dir.create(folder)
       on.exit(unlink(folder, recursive = TRUE), add = TRUE)
@@ -826,7 +836,7 @@ metlip_processing_server <- function(id) {
       }), error = report_download_error)
     }, contentType = "text/html")
     output$download_report_source <- shiny::downloadHandler(filename = function() metlip_download_name(paste0(analysis_terms(current_result())$file_prefix, "_report_source.zip"), current_result()$metlip_id), content = function(file) {
-      r <- current_result()
+      r <- export_result()
       folder <- tempfile(paste0(analysis_terms(r)$file_prefix, "_report_source_"))
       dir.create(folder)
       on.exit(unlink(folder, recursive = TRUE), add = TRUE)
@@ -836,13 +846,13 @@ metlip_processing_server <- function(id) {
       }), error = report_download_error)
     }, contentType = "application/zip")
     output$download_all <- shiny::downloadHandler(filename = function() metlip_download_name(paste0(analysis_terms(current_result())$file_prefix, "_results_", format(Sys.Date(), "%Y%m%d"), ".zip"), current_result()$metlip_id), content = function(file) {
-      r <- current_result()
+      r <- export_result()
       folder <- tempfile(paste0(analysis_terms(r)$file_prefix, "_export_"))
       dir.create(folder)
       on.exit(unlink(folder, recursive = TRUE), add = TRUE)
       shiny::withProgress(message = "Creating results and report bundle", value = 0.1, {
         write_results_bundle(r, folder)
-        export_current_pca(file.path(folder, "PCA"))
+        export_current_pca(file.path(folder, "PCA"), snapshot = r$pca_snapshot, layouts = r$plot_layouts)
         report_dir <- file.path(folder, "report")
         shiny::incProgress(0.3, detail = "Preparing the report source and figures")
         # The ordinary data/PDF bundle remains available if report rendering fails.
