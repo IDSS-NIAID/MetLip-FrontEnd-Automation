@@ -48,10 +48,13 @@ report_emit(tags$div(class = "report-meta",
   tags$p(tags$strong("TAS ID: "), report_value(r$tas_id, "Not provided"))))
 metric <- function(value, label) tags$div(class = "metric", tags$strong(report_value(value)), tags$span(label))
 report_emit(tags$div(class = "metric-grid",
-  metric(r$normalized_dimensions["samples"], "Retained study samples"),
+  metric(r$normalized_dimensions["samples"], "Retained analysis samples"),
   metric(r$normalized_dimensions["features"], paste("Retained", terms$feature, "features")),
   metric(if (processing_skipped) "Prepared data" else "Processed data", "Measurement workflow")))
 report_workflow(r)
+report_note(if (identical(report_setting(r$settings, "include_blanks", "FALSE"), "TRUE"))
+  "Blanks were included alongside study samples in the selected analysis, retaining their Blank sample role. With processing enabled, they participate in detection filtering, imputation and normalization references; they also participate in the PCA fit. QC precision uses QCs only." else
+  "Blanks were excluded from downstream analysis.")
 if (processing_skipped) report_note("Processing skipped. Supplied feature identifiers and measurements were retained after reviewed sample exclusions; only the explicitly selected adjustments were applied. No feature filtering, standard removal, name cleaning, negative-value replacement or imputation was performed.")
 if (isTRUE(r$supplied_preview)) report_note("Counts and the study data preview refer to supplied measurements because the selected normalization was unavailable.")
 if (!is.null(r$analysis_error)) report_emit(tags$p(class = "module-status", tags$strong("Selected normalization unavailable: "), r$analysis_error))
@@ -185,6 +188,7 @@ report_module_status(modules, "PCA")
 if (isTRUE(r$pca$available)) {
   report_note(paste("Recorded sample scope:", report_setting(r$pca$settings, "sample_scope")))
   report_note(paste("Fitted study samples:", report_setting(r$pca$settings, "study_samples"),
+    "| Fitted blanks:", report_setting(r$pca$settings, "blank_samples", "0"),
     "| Fitted QCs:", report_setting(r$pca$settings, "fitted_qcs"),
     "| Projected QCs:", report_setting(r$pca$settings, "projected_qcs"),
     "| Fitted features:", report_setting(r$pca$settings, "fitted_features")))
@@ -243,7 +247,7 @@ RSD is relative standard deviation. PQN is probabilistic quotient normalization;
 ### Study data preview {#study-data-preview}
 
 ```{r, results='asis'}
-report_note(paste("Rows are retained", terms$feature, "features and columns are retained study samples.",
+report_note(paste("Rows are retained", terms$feature, "features and columns are retained study samples and any included blanks.",
   if (isTRUE(r$supplied_preview)) "These are supplied measurements because the selected normalization was unavailable." else
     "These measurements precede the separate PCA transformation, centering and scaling."))
 report_details_start("Bounded study measurement preview")

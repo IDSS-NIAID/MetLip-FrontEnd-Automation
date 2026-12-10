@@ -1,3 +1,5 @@
+METLIP_PROCESSING_VERSION <- "2.5.1"
+
 # Installed resources are resolved when used, never while building/loading the
 # namespace. Export writers receive a caller-owned temporary directory.
 metlip_processing_resource <- function(..., must_work = TRUE) {
@@ -12,7 +14,7 @@ metlip_report_template <- function() {
 
 metlip_processing_dependency <- function() {
   htmltools::htmlDependency(
-    name = "metlip-processing", version = "2.5.1",
+    name = "metlip-processing", version = METLIP_PROCESSING_VERSION,
     src = c(file = metlip_processing_resource("www")),
     script = c("plot_zoom.js", "plot_layout.js"), stylesheet = "plot_layout.css",
     all_files = FALSE
@@ -21,7 +23,7 @@ metlip_processing_dependency <- function() {
 
 metlip_processing_module_dependency <- function() {
   htmltools::htmlDependency(
-    name = "metlip-processing-module", version = "2.4.7",
+    name = "metlip-processing-module", version = METLIP_PROCESSING_VERSION,
     src = c(file = metlip_processing_resource("www")),
     script = "processing_module.js", stylesheet = "processing_module.css",
     all_files = FALSE

@@ -65,6 +65,8 @@ fit_lipid_pca <- function(result, stage = c("tsn", "imputed"),
   x <- pca_stage_matrix(result, stage)
   if (nrow(x) < 2L) stop("PCA requires at least two retained study samples.")
   study_ids <- rownames(x)
+  blank_ids <- intersect(study_ids,
+    result$sample_roles$Acquired_Sample_ID[result$sample_roles$Role == "Blank"])
   qc <- if (stage == "tsn") result$qc_normalized else result$qc_imputed
   n_qc <- if (is.null(qc)) 0L else NROW(qc)
   qc_ids <- character()
@@ -141,6 +143,7 @@ fit_lipid_pca <- function(result, stage = c("tsn", "imputed"),
   qc_role <- if (qc_mode == "include") "QC fitted" else "QC projected"
   metadata$.Role <- ifelse(scores$Acquired_Sample_ID %in% study_ids, "Study",
     ifelse(!is.na(imputed_fraction) & imputed_fraction > 0, paste0(qc_role, " (imputed)"), qc_role))
+  metadata$.Role[scores$Acquired_Sample_ID %in% blank_ids] <- "Blank"
   loadings <- data.frame(Lipid = rownames(model$rotation), model$rotation,
     check.names = FALSE, row.names = NULL)
   preprocessing <- data.frame(Lipid = colnames(x), Center = if (centered) unname(model$center) else rep(0, ncol(x)),
@@ -149,7 +152,8 @@ fit_lipid_pca <- function(result, stage = c("tsn", "imputed"),
   settings <- list(data_type = analysis_terms(result)$id, stage = if (identical(result$settings$processing_mode, "skip")) "prepared" else stage, transform = transform, center = centered, scaling = scaling,
     processing_mode = if (is.null(result$settings$processing_mode)) "process" else result$settings$processing_mode,
     variance_basis = if (centered) "Centered variance" else "Uncentered sum of squares",
-    samples = nrow(x), study_samples = length(study_ids), eligible_qcs = n_qc,
+    samples = nrow(x), study_samples = length(setdiff(study_ids, blank_ids)),
+    blank_samples = length(blank_ids), include_blanks = isTRUE(result$settings$include_blanks), eligible_qcs = n_qc,
     fitted_qcs = if (qc_mode == "include") length(qc_ids) else 0L,
     projected_qcs = nrow(qc_analysis), excluded_qcs = if (qc_mode == "exclude") n_qc else 0L,
     qc_mode = qc_mode, input_features = n_input, fitted_features = ncol(x),
@@ -158,6 +162,8 @@ fit_lipid_pca <- function(result, stage = c("tsn", "imputed"),
     additional_imputation = "none", sample_scope = if (qc_mode != "exclude" && n_qc == 0L)
       "Fit on study samples only; no eligible QCs available" else pca_sample_scope(qc_mode),
     normalization = if (is.null(result$selection)) stage else result$selection$method)
+  if (length(blank_ids)) settings$sample_scope <- sub("study samples", "study samples and included blanks",
+    settings$sample_scope, fixed = TRUE)
   list(model = model, scores = scores, loadings = loadings, variance = variance,
     metadata = metadata, preprocessing = preprocessing, removed_features = removed,
     settings = settings, analysis_matrix = if (centered) scale(x, center = model$center, scale = divisor) else x,
@@ -759,7 +765,7 @@ write_pca_bundle <- function(pca, directory, view = NULL, zoom = list(), snapsho
     "Zoom changes the visible window only; tables and the saved model contain the complete fitted results.", "",
     "Scores, loadings and biplot full views use dashed zero lines and ranges symmetric about zero. Zoom may move the origin outside the visible window; Reset zoom restores it.",
     "Scores and loadings share PC directions and explained-variance labels but use different numerical units. Axis centering changes the display only, not PCA preprocessing or results.",
-    "Samples are rows; features are columns. Blanks are excluded.",
+    "Samples are rows; features are columns.", blank_analysis_note(pca),
     paste("PCA sample scope:", pca$settings$sample_scope),
     "PCA_analysis_matrix.csv contains all fitted rows. QC_projected_analysis_matrix.csv contains only supplementary projected QCs (empty in exclude/include modes).",
     if (identical(pca$settings$processing_mode, "skip"))
@@ -883,7 +889,7 @@ pca_ui <- function(id) {
         shiny::uiOutput(ns("loadings_heading")), table_output(ns("loadings_table")),
         shiny::h4("Features omitted from PCA"), table_output(ns("removed_table")))),
     shiny::uiOutput(ns("downloads")),
-    shiny::helpText("Prepared-data downloads are available directly. With processing enabled, commit a comparison workflow first. QC handling applies immediately to final tables, figures and reports. Blanks are excluded. Prepared QCs require complete measurements and receive no imputation."),
+    shiny::helpText("Prepared-data downloads are available directly. With processing enabled, commit a comparison workflow first. QC handling applies immediately to final tables, figures and reports. Blank inclusion follows the Input review checkbox. Included blanks participate in the fit in every QC mode. Prepared QCs require complete measurements and receive no imputation."),
     shiny::tags$details(shiny::tags$summary("PCA methods and interpretation"),
       shiny::p("PCA uses stats::prcomp, a singular value decomposition of the sample-by-feature matrix. It is a linear, exploratory decomposition; no normality assumption is required to compute it, and no hypothesis tests or confidence ellipses are added."),
       shiny::p("When selected, log2 precedes any centering or scaling. Unit-variance scaling divides by the feature sample standard deviation (SD); Pareto divides by the square root of that SD. Center-only subtracts means without rescaling. None — no centering or scaling preserves the selected values exactly. Pareto is a starting option, not a universal optimum; inspect sensitivity to scaling and imputation."),
@@ -1014,7 +1020,7 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
       shiny::div(class = "notice", shiny::p(context), shiny::p(s$sample_scope),
         if (!is.null(state$fit$qc_eligibility) && any(!state$fit$qc_eligibility$Eligible))
           shiny::p(paste("Incomplete QCs excluded (no imputation):", paste(state$fit$qc_eligibility$Acquired_Sample_ID[!state$fit$qc_eligibility$Eligible], collapse = ", "))),
-        paste(s$study_samples, "study samples |", s$fitted_qcs, "QCs fitted |", s$projected_qcs,
+        paste(s$study_samples, "study samples |", s$blank_samples %||% 0L, "blanks fitted |", s$fitted_qcs, "QCs fitted |", s$projected_qcs,
         "QCs projected |", s$excluded_qcs, "eligible QCs excluded |", s$fitted_features,
         analysis_text("fitted lipids |", s), s$omitted_constant_features, "constant features omitted |", s$available_PCs, "nonzero PCs |", eligible, "PCs meet the 5% cutoff"),
         if (s$eligible_qcs == 0L) shiny::p("No eligible QCs are available for this workflow; PCA uses study samples only."),

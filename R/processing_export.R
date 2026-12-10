@@ -130,14 +130,14 @@ result_table_catalog <- function(result) {
     "Complete prepared QCs are eligible; incomplete QCs are listed with their exclusion reason. No imputation is performed.", result$qc_eligibility)
   add("normalized_wide", "Normalized intensities · wide", "Processed data",
     paste0("processed_", method, "_wide.csv"),
-    "One row per lipid and one column per study sample. Normalized intensities before log transformation, centering or scaling.",
+    "One row per lipid and one column per analysis sample (study or included blank). Normalized intensities before log transformation, centering or scaling.",
     result$normalized_wide)
   add("normalized_long", "Normalized intensities · long", "Processed data",
     paste0("processed_", method, "_long.csv"),
-    "One row per study sample and lipid, with the normalized intensity before log transformation, centering or scaling.",
+    "One row per analysis sample (study or included blank) and lipid, with the normalized intensity before log transformation, centering or scaling.",
     result$normalized_long)
   add("factors", "Normalization factors", "Processed data", "selected_normalization_factors.csv",
-    "Multipliers and starting totals for study samples and QCs under the committed normalization.", result$normalization_factors)
+    "Multipliers and starting totals for study samples, included blanks and QCs under the committed normalization.", result$normalization_factors)
   add("summary", "Processing summary", "Run details", "processing_summary.csv",
     "Sample and feature counts across processing stages.", result$summary)
   add("workflow", "Selected workflow", "Run details", "selected_workflow.csv",
@@ -147,7 +147,7 @@ result_table_catalog <- function(result) {
   add("sample_roles", "Sample roles", "Run details", "sample_roles.csv",
     "Study, QC and blank classifications for the input samples.", result$sample_roles)
   add("metadata", "Sample metadata", "Run details", "sample_metadata.csv",
-    "Metadata aligned to retained study samples and QCs, including their roles and imputed fractions.", result$metadata)
+    "Metadata aligned to retained study samples, included blanks and QCs, including their roles and imputed fractions.", result$metadata)
   add("provenance", "Input provenance", "Run details", "input_provenance.csv",
     "Input file identifiers and recorded provenance for this run.", result_input_provenance(result))
   add("presence_filter", "Peak-picking notes filtering", "Run details", "presence_filter_summary.csv",
@@ -228,7 +228,7 @@ result_table_catalog <- function(result) {
     tables$observations$description <- "Supplied measurements including controls and missing values; no measurement processing."
     for (id in intersect(c("normalized_wide", "normalized_long"), names(tables))) {
       tables[[id]]$label <- if (id == "normalized_wide") "Selected study measurements · wide" else "Selected study measurements · long"
-      tables[[id]]$description <- "Study measurements after the selected normalization only. None preserves supplied values, including missing values. Transformation and scaling are recorded separately in the PCA matrix."
+      tables[[id]]$description <- "Study measurements and any included blanks after the selected normalization only. None preserves supplied values, including missing values. Transformation and scaling are recorded separately in the PCA matrix."
     }
   }
   annotation <- result$pathway_annotation
@@ -298,7 +298,7 @@ write_result_tables_bundle <- function(result, directory, format = c("csv", "tsv
     "Text is UTF-8; missing values are empty fields. No row-number column is added.",
     "Normalized intensity tables are not log-transformed, centered or scaled.",
     "The exact PCA analysis matrix includes only the selected transformation, centering and scaling. Consult PCA settings before applying further adjustments.",
-    "Blank input samples are excluded from normalization, QC precision and PCA.",
+    blank_analysis_note(result),
     pca_status, "",
     "The complete results archive additionally contains plots, model snapshots, comparison audit files and report source."),
     file.path(directory, "TABLES_README.txt"))
@@ -404,10 +404,11 @@ write_prepared_results_bundle <- function(result, directory) {
     "Processing skipped. Supplied feature identifiers, zeros, negatives and missing measurements were retained.",
     "No filtering, feature-name cleaning, standard removal, negative-value replacement or imputation was performed.",
     "prepared_data/ contains supplied measurements after reviewed sample exclusions, including controls.",
-    "processed_data/ contains study measurements after the selected normalization only, when that choice is valid.",
+    "processed_data/ contains study measurements and any included blanks after the selected normalization only, when that choice is valid.",
     "PCA/ contains the exact analysis matrix after explicitly selected adjustments, figures and fitted model when available.",
     "No centering/scaling preserves all feature columns. Other scaling choices subtract feature means and omit constants.",
-    "Blanks are excluded from PCA; incomplete QCs are ineligible and recorded in run_details/QC_eligibility.csv.",
+    blank_analysis_note(result),
+    "Incomplete QCs are ineligible and recorded in run_details/QC_eligibility.csv.",
     "No normalization comparison or processing diagnostics were calculated.",
     "run_details/ records settings, sample roles, exclusions and input provenance.",
     "See table_index.csv for the complete table list.",
@@ -499,7 +500,8 @@ write_results_bundle <- function(result, directory) {
     "processing_audit/presence_filter_audit.csv records original signals and notes-filter decisions. Retained at this stage does not imply retention after intensity or study-detection filtering.",
     "Negative input values were set to zero; standards were retained separately and excluded from factor estimation/PCA.",
     "Original missing and below-threshold values share the configured small-value imputation rule. This is an assumption.",
-    "Blanks do not enter sample normalization, PCA, or QC precision. QC filtering does not change study feature selection.",
+    blank_analysis_note(result),
+    "QC filtering does not change analysis feature selection.",
     "Normalized peak-area units are not absolute concentrations.",
     "Changing group colors does not fit a different model. No group-specific factors or inferential tests are used.",
     "", "Selection rationale:", result$selection$rationale, "", "Processing messages:", result$messages,

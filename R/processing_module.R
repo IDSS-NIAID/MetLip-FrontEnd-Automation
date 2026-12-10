@@ -24,7 +24,7 @@ metlip_processing_ui <- function(id) {
     `data-metlip-prefix` = ns(""),
   shiny::div(class = "app-header", shiny::h1(shiny::textOutput(ns("app_title"), inline = TRUE)),
     shiny::p("Review inputs, compare normalization and scaling, then commit and export a documented workflow."),
-    shiny::span(class = "app-version", "v2.5.0")),
+    shiny::span(class = "app-version", paste0("v", METLIP_PROCESSING_VERSION))),
   shiny::uiOutput(ns("report_setup_status")),
   htmltools::tagAppendAttributes(shiny::sidebarLayout(
     shiny::sidebarPanel(width = 3,
@@ -62,7 +62,7 @@ metlip_processing_ui <- function(id) {
         shiny::helpText("All adjustments default to None. Changes update PCA and downloads immediately. Missing study values must be resolved upstream; no imputation is added. TSN/median/PQN and log2 require positive values.")),
       shiny::conditionalPanel("input.processing_mode !== 'skip'", ns = ns,
       shiny::numericInput(ns("threshold"), "Intensity threshold (inclusive)", 10000, min = 1, step = 1000),
-      shiny::numericInput(ns("presence"), "Minimum study-sample detection (%)", 50, min = 0, max = 100, step = 5),
+      shiny::numericInput(ns("presence"), "Minimum analysis-sample detection (%)", 50, min = 0, max = 100, step = 5),
       shiny::numericInput(ns("impute"), "Imputation: % of lipid minimum", 20, min = 0.01, max = 100, step = 5)),
       shiny::tags$details(shiny::tags$summary("Import and sample-role settings"),
         shiny::selectInput(ns("data_delim"), "Data delimiter", choices = c("Auto-detect" = "auto", "Comma" = ",", "Tab" = "\t")),
@@ -77,6 +77,8 @@ metlip_processing_ui <- function(id) {
       shiny::uiOutput(ns("status")),
       tabs(
         shiny::tabPanel("Input review", value = "review",
+          shiny::checkboxInput(ns("include_blanks"), "Include blanks in downstream analysis", value = FALSE),
+          shiny::helpText("Include detected blanks alongside study samples in filtering, imputation, normalization and PCA. Blanks retain their sample role; QC precision uses QCs only. With prepared data, only the selected PCA adjustments apply. Rerun processing or reload prepared data after changing this choice."),
           shiny::uiOutput(ns("review_panel"))),
         shiny::tabPanel("QC plots", value = "plots",
           shiny::uiOutput(ns("qc_plot_status")),
@@ -88,28 +90,28 @@ metlip_processing_ui <- function(id) {
           shiny::uiOutput(ns("results_panel"))),
         shiny::tabPanel("Methods & help", value = "help",
           shiny::h4("Prepared data"),
-          shiny::p("Choose Skip processing, review inputs, then Load prepared data to open PCA directly. All optional adjustments default to None. Supplied feature identifiers and measurements are retained, including standards, negative values and zeros. Blanks remain excluded from PCA; incomplete QCs are listed as ineligible. Missing study values prevent PCA without removing data."),
+          shiny::p("Choose Skip processing, review inputs, then Load prepared data to open PCA directly. All optional adjustments default to None. Supplied feature identifiers and measurements are retained, including standards, negative values and zeros. Blank inclusion follows the Input review checkbox; incomplete QCs are listed as ineligible. Missing values in included samples prevent PCA without removing data."),
           shiny::p("None — no centering or scaling fits the supplied matrix as selected. Component percentages then describe uncentered sums of squares. Center only subtracts feature means; Pareto and unit scaling also rescale features."),
           shiny::h4("Processing order (when processing is enabled)"),
           shiny::tags$ol(shiny::tags$li("Validate imports, determine orientation and match study sample IDs to metadata."),
             shiny::tags$li("Resolve duplicate sample IDs by selecting one occurrence per file or excluding the ID from both files. Then review unmatched study IDs before excluding any samples."),
             shiny::tags$li("Replace negative peaks with zero and preserve d7_SPLASH standards separately. For TCM with peak-picking notes, approve original identifiers, remove one trailing _1, _2, _3, _pos, or _1pos, and keep the signal with the largest total across remaining study, QC, and blank samples. Otherwise use the existing feature-label cleaning."),
-            shiny::tags$li("Apply the intensity threshold. Notes approval is separate from the minimum study-sample detection setting."),
-            shiny::tags$li("Filter study features by detection proportion; impute using the selected fraction of each feature minimum."),
-            shiny::tags$li("Compare none, TSN, median and PQN using identical features and study imputation. PQN uses the study-sample median reference and does not require QCs. QCs use the same study-derived imputation values for factors and projection; observed QC measurements alone support RSD."),
+            shiny::tags$li("Apply the intensity threshold. Notes approval is separate from the minimum analysis-sample detection setting."),
+            shiny::tags$li("Filter features by detection proportion across study samples and any included blanks; impute using the selected fraction of each feature minimum."),
+            shiny::tags$li("Compare none, TSN, median and PQN using identical features and study imputation. Included blanks participate alongside study samples in imputation and normalization references. PQN does not require QCs. QCs use the same study-derived imputation values for factors and projection; observed QC measurements alone support RSD."),
             shiny::tags$li("Choose log2 or no transformation, then no centering/scaling, center-only, Pareto or z-scaling. Inspect scores, loadings, QC and distribution diagnostics."),
             shiny::tags$li("Commit the workflow and rationale; export normalized intensities and the exact analysis matrix separately.")),
           shiny::h4("Assumptions and limitations"),
           shiny::p("Original missing values and measurements below the intensity threshold share a small-value imputation rule. Investigate their cause and review imputation sensitivity. Samples and features are fixed across candidate methods."),
           shiny::p("QC/Blank roles use the import naming rules. QCs retained after input review are evaluated together as one assumed homogeneous pool across batches, with no additional manual exclusions during comparison. Fixed QC criteria require 80% detection per sample and feature, at least 3 observed measurements per feature, and use a 30% RSD threshold. Preserved standards are available as tables and CSV exports; they are not used for internal-standard calibration."),
           shiny::p("No automated best method or hypothesis test is provided. Distribution alignment and PCA separation can be consequences of preprocessing. None is a meaningful baseline when biology or upstream quantitative normalization should be preserved."),
-          shiny::p("Metadata can set point color and shape. Batch correction, injection-order and replicate analyses are not part of this workflow. Feature plots use input sample index, not acquisition order. The comparison tab fits study samples and projects QCs. In final PCA, choose study-only, study fit with QC projections, or a combined study + QC fit."),
+          shiny::p("Metadata can set point color and shape. Batch correction, injection-order and replicate analyses are not part of this workflow. Feature plots use input sample index, not acquisition order. The comparison tab fits study samples and any included blanks, and projects QCs. In final PCA, choose study-only, study fit with QC projections, or a combined study + QC fit."),
           shiny::h4("Exports and reporting"),
           shiny::p("The ZIP contains all comparison factors, masks, settings and selected data. The analysis matrix contains exactly the selected adjustments. Check its settings before applying any further transformation or scaling."),
           shiny::p("Results & downloads lets you browse complete tables and save each as CSV or TSV. Download all tables as a CSV ZIP, or choose the full bundle for tables, PDF plots and models. The HTML Quarto report summarizes the committed run; its editable source is also available."),
           shiny::p("HTML rendering requires the Quarto CLI and report packages. Table, PDF, RDS and report-source exports remain available without the CLI."),
           shiny::h4("Validation"),
-          shiny::p("Processing preserves the validated MetLip v2.4.7 workflow."))))), class = "app-layout")
+          shiny::p("The default processing steps follow the MetLip v2.4.7 workflow. Blank inclusion is optional."))))), class = "app-layout")
 
 ), list(metlip_processing_dependency(), metlip_processing_module_dependency()))
 }
@@ -257,6 +259,14 @@ metlip_processing_server <- function(id) {
       reset_duplicate_review()
       notice(list(kind = "info", text = "Inputs or settings changed. Click Review inputs before running."))
     }, ignoreInit = TRUE, priority = 100)
+    # Blank inclusion is a review decision: retain import/duplicate approvals,
+    # invalidate downstream results, and apply the current choice on the next run.
+    shiny::observeEvent(input$include_blanks, {
+      had_result <- !is.null(result())
+      result(NULL)
+      if (had_result) notice(list(kind = "info",
+        text = "Blank inclusion changed. Run processing or load prepared data again to update results."))
+    }, ignoreInit = TRUE, priority = 100)
 
     review_ready <- shiny::reactive({
       # Applying decisions updates reviewed(), but must not rebuild the parent UI
@@ -277,6 +287,7 @@ metlip_processing_server <- function(id) {
     base_result <- shiny::reactive({
       r <- result()
       shiny::validate(shiny::need(!is.null(r) && identical(r$signature, signature()) &&
+        identical(isTRUE(r$settings$include_blanks), isTRUE(input$include_blanks)) &&
         identical(r$review_revision, review_revision()),
         "Review inputs, approve any exclusions, then run processing or load prepared data to see results."))
       r
@@ -387,6 +398,7 @@ metlip_processing_server <- function(id) {
       tryCatch({
         if (is.null(reviewed()) || !identical(reviewed_signature(), signature())) stop("Click Review inputs for the current files and settings first.")
         x <- reviewed()
+        x$settings$include_blanks <- isTRUE(input$include_blanks)
         if (!duplicates_applied()) stop("Resolve every duplicate sample ID and click Apply duplicate decisions before processing.")
         approved <- !is.null(approved_signature()) && identical(approved_signature(), approval_key())
         if (length(x$unmatched_study_samples) && !approved) stop("Review the unmatched study IDs and explicitly approve their exclusion, or correct the metadata and upload again.")
@@ -397,7 +409,7 @@ metlip_processing_server <- function(id) {
         r$signature <- signature()
         r$review_revision <- review_revision()
         r$completed_at <- format(Sys.time(), tz = "UTC", usetz = TRUE)
-        r$app_version <- "2.4.7"
+        r$app_version <- METLIP_PROCESSING_VERSION
         r$pathway_run_id <- input$run
         r$analysis_session_info <- utils::capture.output(utils::sessionInfo())
         r$project_title <- project_title()
@@ -721,7 +733,7 @@ metlip_processing_server <- function(id) {
           shiny::span(paste("Normalization:", normalization_labels[[r$selection$method]])),
           shiny::span(paste("Transformation:", if (r$selection$transform == "log2") "Log2" else "None")),
           shiny::span(paste("Scaling:", scaling_labels[[r$selection$scaling]]))),
-        shiny::div(class = "metric-grid", metric(study_dimensions[1], "Study samples"),
+        shiny::div(class = "metric-grid", metric(study_dimensions[1], "Analysis samples"),
           metric(study_dimensions[2], analysis_text("Retained lipids", r)),
           metric(if (prepared) nrow(r$supplied_qc) else length(r$comparison$evidence[[r$selection$method]]$usable_qc), "Eligible QC samples")),
         shiny::p(paste("Peak-picking notes:", presence_filter_status_text(r)),

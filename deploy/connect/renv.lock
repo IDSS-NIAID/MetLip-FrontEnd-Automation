@@ -23,10 +23,10 @@
     },
     "MetLipAutomation": {
       "Package": "MetLipAutomation",
-      "Version": "0.0-3",
+      "Version": "2.5.1",
       "Source": "Local",
       "RemoteType": "local",
-      "RemoteUrl": "renv/cellar/MetLipAutomation_0.0-3.tar.gz",
+      "RemoteUrl": "renv/cellar/MetLipAutomation_2.5.1.tar.gz",
       "Requirements": [
         "dplyr",
         "DT",

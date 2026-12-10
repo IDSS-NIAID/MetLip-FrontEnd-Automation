@@ -17,6 +17,9 @@ retain_prepared_data <- function(inspected, exclude_unmatched = FALSE) {
   }
   x <- t(as.matrix(dat[-1L])); colnames(x) <- dat$Lipid
   study_ids <- intersect(inspected$study_sample_ids, rownames(x))
+  blank_ids <- intersect(inspected$blank_sample_ids, rownames(x))
+  included_blanks <- if (isTRUE(inspected$settings$include_blanks)) blank_ids else character()
+  analysis_ids <- rownames(x)[rownames(x) %in% c(study_ids, included_blanks)]
   qc_ids <- intersect(inspected$qc_sample_ids, rownames(x))
   qc_complete <- rowSums(!is.finite(x[qc_ids, , drop = FALSE])) == 0L
   eligibility <- data.frame(Acquired_Sample_ID = qc_ids, Eligible = qc_complete,
@@ -24,14 +27,15 @@ retain_prepared_data <- function(inspected, exclude_unmatched = FALSE) {
     row.names = NULL)
   presence <- empty_presence_filter(inspected$settings)
   presence$status <- "processing_skipped"
-  list(supplied_wide = dat, supplied_study = x[study_ids, , drop = FALSE],
+  list(supplied_wide = dat, supplied_study = x[analysis_ids, , drop = FALSE],
     supplied_qc = x[qc_ids[qc_complete], , drop = FALSE],
     observations = matrix_long(x, "Value"), qc_eligibility = eligibility,
     plots = list(), plot_sizes = list(), settings = validate_settings(inspected$settings),
     summary = data.frame(Metric = c("Processing", "Retained features", "Retained study samples",
-      "Blank controls excluded from PCA", "Complete QC samples", "Incomplete QC samples", "Imputed measurements"),
+      "Blank controls excluded from PCA", "Blank controls included in downstream analysis",
+      "Complete QC samples", "Incomplete QC samples", "Imputed measurements"),
       Value = c("Skipped — supplied measurements retained", ncol(x), length(study_ids),
-        length(intersect(inspected$blank_sample_ids, rownames(x))), sum(qc_complete), sum(!qc_complete), 0)),
+        length(setdiff(blank_ids, included_blanks)), length(included_blanks), sum(qc_complete), sum(!qc_complete), 0)),
     metadata = metadata_with_data_batch(inspected$metadata, inspected$sample_roles),
     sample_roles = inspected$sample_roles, excluded_samples = excluded,
     duplicate_audit = inspected$duplicate_audit, duplicate_resolutions = inspected$duplicate_resolutions,
@@ -40,6 +44,7 @@ retain_prepared_data <- function(inspected, exclude_unmatched = FALSE) {
     data_name = inspected$data_name, metadata_name = inspected$metadata_name,
     orientation = inspected$orientation, unused_metadata = inspected$unused_metadata,
     messages = c(inspected$messages,
+      blank_analysis_note(inspected),
       "Processing skipped: no feature filtering, name cleaning, standard removal, negative-value replacement, imputation or automatic normalization.",
       if (any(!qc_complete)) paste("Incomplete QCs are ineligible for PCA:", paste(qc_ids[!qc_complete], collapse = ", "))))
 }
@@ -79,6 +84,7 @@ prepared_selection <- function(result, method = "none", transform = "none", scal
   m <- m[match(rownames(x), as.character(m[[1L]])), , drop = FALSE]
   m[[1L]] <- rownames(x); rownames(m) <- NULL
   m$.Role <- ifelse(rownames(x) %in% rownames(r$supplied_study), "Study", "QC")
+  m$.Role[rownames(x) %in% r$sample_roles$Acquired_Sample_ID[r$sample_roles$Role == "Blank"]] <- "Blank"
   m$.Imputed_fraction <- 0
   r$metadata <- m
   r
