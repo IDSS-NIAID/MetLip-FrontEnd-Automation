@@ -43,15 +43,15 @@ comparison_ui <- function(id, processing_ns = identity) {
     shiny::fluidRow(class = "comparison-plots",
       shiny::column(6, shiny::selectInput(ns("left_method"), "Left normalization", method_choices, selected = defaults$left_method),
         shiny::selectInput(ns("left_scale"), "Left scaling", stats::setNames(names(scaling_labels), scaling_labels), selected = defaults$left_scale),
-        legend_figure_ui(htmltools::tagAppendAttributes(shiny::plotOutput(ns("left_plot"), height = "540px", click = ns("left_click"),
-          dblclick = ns("left_dblclick"), brush = shiny::brushOpts(ns("left_brush"), resetOnNew = TRUE)),
+        legend_figure_ui(htmltools::tagAppendAttributes(export_plot_output(shiny::plotOutput(ns("left_plot"), height = "540px", click = ns("left_click"),
+          dblclick = ns("left_dblclick"), brush = shiny::brushOpts(ns("left_brush"), resetOnNew = TRUE)), "comparison_left"),
           `data-zoom-complete` = ns("left_brush_end")), ns("left_legend_ui"), "540px"),
         shiny::div(class = "download-row",
           shiny::actionButton(ns("left_reset"), "Reset zoom"))),
       shiny::column(6, shiny::selectInput(ns("right_method"), "Right normalization", method_choices, selected = defaults$right_method),
         shiny::selectInput(ns("right_scale"), "Right scaling", stats::setNames(names(scaling_labels), scaling_labels), selected = defaults$right_scale),
-        legend_figure_ui(htmltools::tagAppendAttributes(shiny::plotOutput(ns("right_plot"), height = "540px", click = ns("right_click"),
-          dblclick = ns("right_dblclick"), brush = shiny::brushOpts(ns("right_brush"), resetOnNew = TRUE)),
+        legend_figure_ui(htmltools::tagAppendAttributes(export_plot_output(shiny::plotOutput(ns("right_plot"), height = "540px", click = ns("right_click"),
+          dblclick = ns("right_dblclick"), brush = shiny::brushOpts(ns("right_brush"), resetOnNew = TRUE)), "comparison_right"),
           `data-zoom-complete` = ns("right_brush_end")), ns("right_legend_ui"), "540px"),
         shiny::div(class = "download-row",
           shiny::actionButton(ns("right_reset"), "Reset zoom")))),
@@ -82,7 +82,7 @@ comparison_ui <- function(id, processing_ns = identity) {
       shiny::helpText("The bold black curve is the equally weighted mean of the sample density curves within each stage."))))
 }
 
-comparison_server <- function(id, base_result) {
+comparison_server <- function(id, base_result, plot_geometry = function() list()) {
   shiny::moduleServer(id, function(input, output, session) {
     cmp <- shiny::reactiveVal(NULL); committed <- shiny::reactiveVal(NULL)
     defaults_warning_shown <- shiny::reactiveVal(FALSE)
@@ -193,11 +193,11 @@ comparison_server <- function(id, base_result) {
     draw <- function(side) comparison_zoom_plot(source_plot(side), zoom[[side]])
     # Return ggplot objects so Shiny retains the data coordinates used by nearPoints.
     output$left_plot <- shiny::renderPlot({
-      comparison_display_plot(draw("left"))
-    }, res = 100, execOnResize = TRUE)
+      plot_display(draw("left"), "fixed")
+    }, res = 110, execOnResize = TRUE)
     output$right_plot <- shiny::renderPlot({
-      comparison_display_plot(draw("right"))
-    }, res = 100, execOnResize = TRUE)
+      plot_display(draw("right"), "fixed")
+    }, res = 110, execOnResize = TRUE)
     for (side in c("left", "right")) local({
       s <- side
       bind_plot_legend(output, session, s, shiny::reactive(draw(s)))
@@ -285,14 +285,9 @@ comparison_server <- function(id, base_result) {
         "|", scaling_labels[[r$selection$scaling]]), shiny::p(r$selection$rationale),
         if (inherits(r$selected_pca, "error")) shiny::p(paste("PCA unavailable:", conditionMessage(r$selected_pca))))
     })
-    output$plots_download <- shiny::downloadHandler(filename = function() metlip_download_name("preprocessing_comparison.zip", base_result()$metlip_id), content = function(file) {
-      c <- current(); folder <- tempfile("comparison_"); dir.create(folder)
-      on.exit(unlink(folder, recursive = TRUE), add = TRUE)
-      write_comparison_bundle(c, folder, input$transform)
-      save_result_pdf(export_file(folder, "plots", "left_view.pdf"), draw("left"), width = 11, height = 8,
-        pca = input$plot %in% c("scores", "loadings", "pairs"))
-      save_result_pdf(export_file(folder, "plots", "right_view.pdf"), draw("right"), width = 11, height = 8,
-        pca = input$plot %in% c("scores", "loadings", "pairs"))
+    snapshot <- shiny::reactive({
+      c <- tryCatch(current(), shiny.silent.error = function(e) NULL)
+      if (is.null(c)) return(NULL)
       zoom_settings <- function(side) {
         z <- zoom[[side]]
         stats::setNames(c(z$xlim %||% c("", ""), z$ylim %||% c("", ""),
@@ -306,12 +301,23 @@ comparison_server <- function(id, base_result) {
         metadata <- if (input$plot %in% c("scores", "pairs")) left_fit()$metadata else c$input$metadata
         metadata_color_spec(metadata, color, color_mode)$mode
       }, error = function(e) "unavailable")
-      utils::write.csv(data.frame(Field = c("diagnostic", "left_method", "left_scaling", "right_method", "right_scaling", "transform", "color", "color_mode", "color_mode_resolved", "sample", "feature", "scope", "observed_only", names(view_zoom)),
-        Value = c(input$plot, input$left_method, input$left_scale, input$right_method, input$right_scale, input$transform, color, color_mode, resolved_mode, input$sample, input$feature, input$scope, isTRUE(input$observed), unname(view_zoom))),
-        file.path(folder, "plots", "view_settings.csv"), row.names = FALSE)
+      settings <- data.frame(Field = c("diagnostic", "left_method", "left_scaling", "right_method", "right_scaling", "transform", "color", "color_mode", "color_mode_resolved", "sample", "feature", "scope", "observed_only", names(view_zoom)),
+        Value = c(input$plot, input$left_method, input$left_scale, input$right_method, input$right_scale, input$transform, color, color_mode, resolved_mode, input$sample, input$feature, input$scope, isTRUE(input$observed), unname(view_zoom)))
+      plots <- stats::setNames(lapply(c("left", "right"), function(side) tryCatch(draw(side), error = identity)),
+        c("comparison_left", "comparison_right"))
+      failed <- vapply(plots, inherits, logical(1), "error")
+      list(plots = plots[!failed], settings = settings, plot_errors = lapply(plots[failed], conditionMessage))
+    })
+    output$plots_download <- shiny::downloadHandler(filename = function() metlip_download_name("preprocessing_comparison.zip", base_result()$metlip_id), content = function(file) {
+      c <- current(); s <- snapshot()
+      r <- capture_result_layouts(apply_comparison_snapshot(list(), s), plot_geometry())
+      folder <- tempfile("comparison_"); dir.create(folder)
+      on.exit(unlink(folder, recursive = TRUE), add = TRUE)
+      write_comparison_bundle(c, folder, input$transform)
+      write_comparison_views(r, folder)
       write_zip_bundle(file, folder)
     })
-    list(selected = selected, comparison = current)
+    list(selected = selected, comparison = current, snapshot = snapshot)
   })
 }
 

@@ -361,6 +361,35 @@ write_comparison_bundle <- function(comparison, directory, transform = "log2") {
   invisible(directory)
 }
 
+apply_comparison_snapshot <- function(result, snapshot) {
+  if (is.null(snapshot)) return(result)
+  result$comparison_view <- snapshot[c("settings", "plot_errors")]
+  result$plots <- c(result$plots[!grepl("^comparison_", names(result$plots))], snapshot$plots)
+  result$plot_sizes <- c(result$plot_sizes[!grepl("^comparison_", names(result$plot_sizes))],
+    lapply(snapshot$plots, function(p) list(width = 11, height = 8)))
+  result
+}
+
+write_comparison_views <- function(result, directory) {
+  if (is.null(result$comparison_view)) return(invisible(NULL))
+  keys <- grep("^comparison_", names(result$plots), value = TRUE)
+  for (key in keys) {
+    side <- sub("^comparison_", "", key)
+    layout <- result$plot_layouts[[key]]
+    if (is.null(layout)) layout <- capture_plot_layout(key, result$plots[[key]], size = result$plot_sizes[[key]])
+    save_plot_snapshot(export_file(directory, "plots", paste0(side, "_view.pdf")), result$plots[[key]], layout)
+    unlink(file.path(directory, "plots", paste0(side, "_status.txt")))
+  }
+  for (key in names(result$comparison_view$plot_errors)) {
+    side <- sub("^comparison_", "", key)
+    unlink(file.path(directory, "plots", paste0(side, "_view.pdf")))
+    writeLines(result$comparison_view$plot_errors[[key]], export_file(directory, "plots", paste0(side, "_status.txt")))
+  }
+  utils::write.csv(result$comparison_view$settings, export_file(directory, "plots", "view_settings.csv"), row.names = FALSE)
+  utils::write.csv(plot_layout_table(result$plot_layouts[keys]), export_file(directory, "plots", "view_layouts.csv"), row.names = FALSE)
+  invisible(directory)
+}
+
 write_prepared_results_bundle <- function(result, directory) {
   if (is.null(result$selected_pca)) result$selected_pca <- tryCatch(
     fit_lipid_pca(result, "tsn", result$selection$transform, result$selection$scaling), error = identity)
@@ -370,7 +399,7 @@ write_prepared_results_bundle <- function(result, directory) {
   unlink(file.path(directory, "diagnostic_plots", "factors.pdf"))
   for (name in setdiff(names(result$plots), "factors")) save_result_pdf(export_file(directory, "diagnostic_plots", paste0(name, ".pdf")),
     result$plots[[name]], width = result$plot_sizes[[name]]$width, height = result$plot_sizes[[name]]$height,
-    pca = grepl("^pca_", name))
+    pca = grepl("^pca_", name), layout = result$plot_layouts[[name]])
   writeLines(c(paste("MetLip", result$app_version, "— prepared-data workflow"),
     "Processing skipped. Supplied feature identifiers, zeros, negatives and missing measurements were retained.",
     "No filtering, feature-name cleaning, standard removal, negative-value replacement or imputation was performed.",
@@ -435,11 +464,12 @@ write_results_bundle <- function(result, directory) {
   for (name in names(annotation_tables)) write(annotation_tables[[name]], paste0("PCA/tables/", name, ".csv"))
   comp <- result$comparison
   write_comparison_bundle(comp, file.path(directory, "comparison"), result$selection$transform)
+  write_comparison_views(result, file.path(directory, "comparison"))
   plot_dir <- file.path(directory, "diagnostic_plots"); dir.create(plot_dir, showWarnings = FALSE)
   unlink(file.path(plot_dir, "factors.pdf"))
-  for (name in setdiff(names(result$plots), "factors")) save_result_pdf(file.path(plot_dir, paste0(analysis_text(name, terms$id), ".pdf")),
+  for (name in setdiff(names(result$plots), c("factors", "comparison_left", "comparison_right"))) save_result_pdf(file.path(plot_dir, paste0(analysis_text(name, terms$id), ".pdf")),
     result$plots[[name]], width = result$plot_sizes[[name]]$width, height = result$plot_sizes[[name]]$height,
-    pca = grepl("^pca_", name))
+    pca = grepl("^pca_", name), layout = result$plot_layouts[[name]])
   if (!is.null(result$example_inputs)) {
     e <- result$example_inputs
     write(e$peak_areas, "synthetic_inputs/SYNTHETIC_input_peak_areas.csv"); write(e$metadata, "synthetic_inputs/SYNTHETIC_input_metadata.csv")

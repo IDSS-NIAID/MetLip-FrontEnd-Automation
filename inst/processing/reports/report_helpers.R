@@ -197,12 +197,21 @@ report_figures <- function(r, keys) {
     if (!nzchar(description) || grepl("Committed normalization workflow", description, fixed = TRUE))
       description <- "Detailed figure context was not recorded in this older snapshot. The original axes and caption are retained."
     tags <- htmltools::tags
+    layout <- if ("layout" %in% names(plots)) plots$layout[[i]] else NULL
+    inline <- if ("legend_inline" %in% names(plots)) isTRUE(plots$legend_inline[i]) else length(legends) > 0
+    reserved <- !is.null(layout) && isTRUE(layout$reserve_legend)
+    legend <- if (length(legends)) tags$div(class = "metlip-legend-slot", tags$div(class = "metlip-legend-panel",
+      tabindex = "0", role = "region", `aria-label` = paste(title, "legend"),
+      lapply(seq_along(legends), function(j) tags$img(src = legends[j], alt = paste(title, "legend", j)))))
+    row_style <- if (!is.null(layout) && (inline || reserved)) sprintf(
+      "--plot-share:%.8f;--legend-share:%.8f;--legend-basis:0px;--figure-gap:%.2fpx;", layout$width, layout$legend_width, layout$gap * layout$res) else NULL
     report_emit(tags$figure(class = "report-figure", `aria-labelledby` = paste0("figure-caption-", number),
-      tags$div(class = "metlip-figure", tags$div(class = "metlip-figure-row",
-        tags$div(class = "metlip-figure-main", tags$img(src = plots$path[i], alt = paste(title, description))),
-        if (length(legends)) tags$div(class = "metlip-legend-slot", tags$div(class = "metlip-legend-panel",
-          tabindex = "0", role = "region", `aria-label` = paste(title, "legend"),
-          lapply(seq_along(legends), function(j) tags$img(src = legends[j], alt = paste(title, "legend", j))))))),
+      tags$div(class = "metlip-figure", tags$div(class = "metlip-figure-row", style = row_style,
+        tags$div(class = "metlip-figure-main", tags$img(src = plots$path[i], alt = paste(title, description),
+          width = if (!is.null(layout)) plots$display_width[i] else NULL,
+          height = if (!is.null(layout)) plots$display_height[i] else NULL)),
+        if (inline) legend else if (reserved) tags$div(class = "metlip-legend-slot", `aria-hidden` = "true")),
+        if (!inline && length(legends)) tags$div(class = "report-legend-continuation", legend)),
       tags$button(type = "button", class = "figure-enlarge", `data-enlarge-figure` = "", hidden = NA, "Enlarge figure"),
       tags$figcaption(id = paste0("figure-caption-", number), tags$strong(paste0("Figure ", number, ". ")), description)))
   }

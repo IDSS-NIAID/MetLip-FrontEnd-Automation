@@ -78,7 +78,7 @@ test_that("fixed comparison panels retain Shiny coordinates for zoom and selecti
   })
 })
 
-test_that("PCA score and loading outputs match through display and zoom changes", {
+test_that("PCA scores, loadings, biplot and pairs match through display and zoom changes", {
   values <- outer(1:18, 1:12, function(sample, feature)
     1e5 + 1e4 * sin(sample * feature) + 1e4 * cos(sample + 2 * feature))
   dimnames(values) <- list(paste0("S", 1:18), paste0("F", 1:12))
@@ -89,7 +89,9 @@ test_that("PCA score and loading outputs match through display and zoom changes"
   shiny::testServer(pca_server, args = list(current_result = function() result), {
     session$setInputs(x = "PC1", y = "PC2", color = ".Role", color_mode = "auto",
       shape = ".Role", feature_color = "", feature_mode = "categorical", feature_shape = "",
-      labels = FALSE, top_n = 12, qc_mode = "project")
+      labels = FALSE, top_n = 12, qc_mode = "project", pairs = c("PC1", "PC2", "PC3"),
+      biplot_top_n = 4, biplot_multiplier = 1, biplot_labels = FALSE,
+      biplot_feature_color = "", biplot_feature_mode = "categorical")
     original_rotation <- fit()$model$rotation
     dimensions <- function(rendered) {
       expect_null(rendered$error)
@@ -98,14 +100,48 @@ test_that("PCA score and loading outputs match through display and zoom changes"
       c(width = panel$range$right - panel$range$left, height = panel$range$bottom - panel$range$top)
     }
     expected <- dimensions(output$scores)
+    pairs_dimensions <- function(rendered) {
+      expect_null(rendered$error)
+      panels <- rendered$coordmap$panels
+      c(width = max(vapply(panels, function(p) p$range$right, numeric(1))) -
+          min(vapply(panels, function(p) p$range$left, numeric(1))),
+        height = max(vapply(panels, function(p) p$range$bottom, numeric(1))) -
+          min(vapply(panels, function(p) p$range$top, numeric(1))))
+    }
+    expect_equal(dimensions(output$biplot), expected)
+    expect_equal(pairs_dimensions(output$pairs_plot), expected)
     expect_equal(dimensions(output$loadings), expected)
     expect_equal(unname(expected[1]), unname(expected[2]))
     session$setInputs(color = "Group", labels = TRUE, top_n = 0)
     expect_equal(dimensions(output$scores), expected)
     expect_equal(dimensions(output$loadings), expected)
+    expect_equal(dimensions(output$biplot), expected)
+    expect_equal(pairs_dimensions(output$pairs_plot), expected)
     session$setInputs(y = "PC3")
     expect_equal(dimensions(output$scores), expected)
     expect_equal(dimensions(output$loadings), expected)
+    expect_equal(dimensions(output$biplot), expected)
+    expect_equal(pairs_dimensions(output$pairs_plot), expected)
+
+    prepared <- biplot_data()
+    built <- ggplot2::ggplot_build(biplot_plot())
+    padded <- ggplot2::ggplot_build(plot_display(biplot_plot(), "fixed", c(10, 850 / 110)))
+    expect_equal(padded$data, built$data)
+    expect_equal(padded$plot$scales$get_scales("x")$secondary.axis$trans(c(-100, 100)),
+      c(-100, 100) / prepared$settings$biplot_effective_c)
+    session$setInputs(biplot_brush_end = list(generation = zoom_generation$biplot,
+      brush = list(xmin = -80, xmax = 120, ymin = -20, ymax = 40)))
+    expect_false(is.null(zoom$biplot))
+    expect_equal(dimensions(output$biplot), expected)
+    expect_equal(biplot_data()$arrows, prepared$arrows)
+    session$setInputs(biplot_reset = 1, pairs_brush_end = list(generation = zoom_generation$pairs,
+      brush = list(xmin = -80, xmax = 120, ymin = -20, ymax = 40,
+        mapping = list(panelvar1 = ".row", panelvar2 = ".column"), panelvar1 = "PC2", panelvar2 = "PC1")))
+    expect_false(is.null(zoom$pairs))
+    expect_length(output$pairs_plot$coordmap$panels, 1L)
+    expect_equal(pairs_dimensions(output$pairs_plot), expected)
+    session$setInputs(pairs_reset = 1)
+    expect_equal(pairs_dimensions(output$pairs_plot), expected)
 
     panel <- output$loadings$coordmap$panels[[1]]$domain
     session$setInputs(loadings_brush_end = list(generation = zoom_generation$loadings,
@@ -119,4 +155,15 @@ test_that("PCA score and loading outputs match through display and zoom changes"
     expect_equal(dimensions(output$loadings), expected)
     expect_equal(fit()$model$rotation, original_rotation)
   })
+})
+
+test_that("matched PCA tabs use one canvas height and reserve the same legend width", {
+  skip_if_not_installed("xml2")
+  ui <- xml2::read_html(as.character(pca_ui("pca")))
+  for (id in c("scores", "loadings", "biplot", "pairs_plot")) {
+    node <- xml2::xml_find_first(ui, paste0("//*[@id='pca-", id, "']"))
+    expect_match(xml2::xml_attr(node, "style"), "height:850px", fixed = TRUE)
+    figure <- xml2::xml_find_first(node, "ancestor::div[contains(@class,'pca-matched-figure')]")
+    expect_false(inherits(figure, "xml_missing"))
+  }
 })
