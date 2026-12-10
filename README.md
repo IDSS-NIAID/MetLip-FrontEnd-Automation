@@ -1,8 +1,8 @@
 # MetLip Front-End Automation
 
-`MetLipAutomation` is an R package and three-tab Shiny dashboard for metabolomics and lipidomics. It supports Technology Accessioning System (TAS) sample retrieval, acquired-sample naming, plate metadata, SciexOS sequence files, and independent processing of acquired data with MetLip Processing v2.4.7.
+`MetLipAutomation` is an R package and three-tab Shiny dashboard for metabolomics and lipidomics. It supports Technology Accessioning System (TAS) sample retrieval, acquired-sample naming, plate metadata, SciexOS sequence files, and independent processing of acquired data with MetLip Processing v2.5.1.
 
-The integrated version in this workspace is an **unpublished local candidate**. Package version `0.0-3` does not identify these changes on GitHub. No integration commit has been published or verified. Use the local candidate below; install from GitHub only after a tested full commit SHA has been recorded.
+The integrated version in this workspace is an **unpublished local candidate**. Package version `2.5.1` does not identify these changes on GitHub. No integration commit has been published or verified. Use the local candidate below; install from GitHub only after a tested full commit SHA has been recorded.
 
 The repository contains:
 
@@ -93,9 +93,13 @@ Sequence files begin with four blanks, then one QC and one blank; insert a QC an
 
 ### 3. MetLip Processing
 
-Upload processing data and metadata independently of the first two tabs. Choose metabolomics or lipidomics, review duplicate/sample mappings, then run processing or load prepared data. The integrated workflow retains all four normalizations (including PQN), the PCA 5% component-selection rule, PCA controls, comparisons and pathway annotations.
+For name cleanup alone, choose **Strip adducts only — export raw data**. Upload only the peak-area CSV/TSV/TXT file, click **Review inputs**, then **Strip adducts** and download CSV or TSV from **Results & downloads**. This uses the existing feature-name cleanup (including trailing annotations after the last closing parenthesis and cholesterol water-loss labels). Repeated cleaned names receive `_1`, `_2`, etc.; signals are never combined. Every sample occurrence, QC, blank, standard, Sample Type/batch annotation and measurement string is retained, including zeros, negatives and missing-value labels. Exports retain the input orientation and ordering; only feature names and file quoting change. Metadata, peak-picking notes, filtering, imputation, normalization and PCA are not used. If headers do not identify the orientation, select it explicitly.
 
-Downloads include CSV/TSV matrices, PDFs, PCA models, ZIP bundles, HTML reports and portable report sources. Reports retain template 0.13.1 and snapshot schema 5 with older-field compatibility. Normalization-factor tables and exports remain available; the retired factor plot remains excluded. Results and exports belong to the current session and use temporary storage.
+Upload processing data and metadata independently of the first two tabs. Choose metabolomics or lipidomics, review duplicate/sample mappings, then run processing or load prepared data. In **Input review**, **Include blanks in downstream analysis** defaults to unchecked. Checking it includes blanks alongside study samples in detection filtering, imputation, normalization, PCA and exported analysis tables, while preserving their Blank sample role. With prepared data, only the selected adjustments apply. Changing this choice requires rerunning processing or reloading prepared data; the input review is retained. The integrated workflow retains all four normalizations (including PQN), the PCA 5% component-selection rule, PCA controls, comparisons and pathway annotations.
+
+Downloads include CSV/TSV matrices, PDFs, PCA models, ZIP bundles, HTML reports and portable report sources. Plot downloads preserve screen canvas dimensions, axis layout, display settings and zoom. Scores, loadings, biplot and the full pairs grid share the same plotting area and use the latest measured size across those tabs after resizing. Hidden tabs retain their measurements; plots not yet viewed use the corresponding container size when available. Long legends continue separately without reducing the plotting area.
+
+Reports include all available PCA figures (scores, loadings, biplot, pairs and scree) and the current left/right exploratory comparison views, labeled separately from the committed workflow. Report images scale proportionally, and the source archive retains their captured geometry and settings. Reports use template 0.14.0 and snapshot schema 6 with older-field compatibility. Normalization-factor tables and exports remain available; the retired factor plot remains excluded. Results and exports belong to the current session and use temporary storage.
 
 ## Package functions
 
