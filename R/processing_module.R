@@ -59,6 +59,8 @@ metlip_processing_ui <- function(id) {
       shiny::selectInput(ns("processing_mode"), "Processing", c("Process peak-area data" = "process",
         "Skip processing — use prepared data" = "skip",
         "Strip adducts only — export raw data" = "adduct_only"), selected = "process"),
+       shiny::helpText(
+        shiny::tags$strong("BE SURE TO SPECIFY ORIENTATION OF DATA")),
       shiny::conditionalPanel("input.processing_mode === 'adduct_only'", ns = ns,
         shiny::helpText("Upload only the peak-area file, review inputs, then strip adducts and download CSV or TSV. Every sample, control, standard and measurement is retained in the original layout."),
         shiny::helpText("Uses the existing name cleanup, including trailing annotations after a closing parenthesis. Repeated cleaned names receive _1, _2, etc.; signals remain separate. No filtering, imputation, normalization or PCA.")),
