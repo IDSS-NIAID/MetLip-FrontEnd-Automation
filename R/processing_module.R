@@ -23,36 +23,45 @@ metlip_processing_ui <- function(id) {
     id = ns("container"), class = "metlip-processing",
     `data-metlip-prefix` = ns(""),
   shiny::div(class = "app-header", shiny::h1(shiny::textOutput(ns("app_title"), inline = TRUE)),
-    shiny::p("Review inputs, compare normalization and scaling, then commit and export a documented workflow."),
+    shiny::p("Review inputs, choose processing or adduct-only cleanup, and export your data."),
     shiny::span(class = "app-version", paste0("v", METLIP_PROCESSING_VERSION))),
   shiny::uiOutput(ns("report_setup_status")),
   htmltools::tagAppendAttributes(shiny::sidebarLayout(
     shiny::sidebarPanel(width = 3,
       shiny::h4("1. Select inputs"),
       shiny::radioButtons(ns("data_type"), "Data type", choices = c("Metabolomics (TCM)" = "metabolomics", "Lipidomics (TBL)" = "lipidomics"), selected = "lipidomics"),
-      shiny::textInput(ns("project_title"), "Project / report title", analysis_terms()$default_title),
-      shiny::textInput(ns("author"), "Author", ""),
+      shiny::conditionalPanel("input.processing_mode !== 'adduct_only'", ns = ns,
+        shiny::textInput(ns("project_title"), "Project / report title", analysis_terms()$default_title),
+        shiny::textInput(ns("author"), "Author", "")),
       shiny::textInput(ns("metlip_id"), "MetLip ID", ""),
-      shiny::textInput(ns("tas_id"), "TAS ID", ""),
-      shiny::helpText("Optional details shown at the top of the HTML report. MetLip ID also prefixes download filenames."),
+      shiny::conditionalPanel("input.processing_mode !== 'adduct_only'", ns = ns,
+        shiny::textInput(ns("tas_id"), "TAS ID", ""),
+        shiny::helpText("Optional details shown at the top of the HTML report.")),
+      shiny::helpText("MetLip ID optionally prefixes download filenames."),
       shiny::fileInput(ns("peak_file"), "Peak-area data", accept = c(".csv", ".txt", ".tsv")),
       shiny::conditionalPanel("input.orientation !== 'lipids_in_rows'", ns = ns,
         shiny::selectInput(ns("sample_column"), "Data sample-ID column",
           choices = c("Auto-detect" = ""), selected = "")),
+      shiny::conditionalPanel("input.processing_mode !== 'adduct_only'", ns = ns,
       shiny::fileInput(ns("meta_file"), "Sample metadata", accept = c(".csv", ".txt", ".tsv", ".xlsx", ".xls")),
       shiny::conditionalPanel("output.is_excel", ns = ns, shiny::selectInput(ns("meta_sheet"), "Metadata sheet", choices = character(0))),
-      shiny::selectInput(ns("metadata_column"), "Metadata sample-ID column", choices = character(0)),
+      shiny::selectInput(ns("metadata_column"), "Metadata sample-ID column", choices = character(0))),
       shiny::selectInput(ns("orientation"), "Data orientation", choices = c("Auto-detect" = "auto", "Lipids in rows" = "lipids_in_rows", "Samples in rows" = "samples_in_rows")),
       shiny::uiOutput(ns("matching_column_status")),
-      shiny::helpText("Choose the columns containing the same sample IDs. The metadata ID column can be anywhere. For lipids/metabolites in rows, data sample IDs come from column headers. Other metadata columns become PCA color and shape choices. Each upload may be up to 100 MB."),
-      shiny::helpText("Sample Type and batch annotations in the data file are excluded from lipid/metabolite measurements. Batch labels are preserved as text and available for PCA coloring (Data batch if metadata already has a batch column)."),
-      shiny::conditionalPanel("input.data_type === 'metabolomics' && input.processing_mode !== 'skip'", ns = ns,
+      shiny::conditionalPanel("input.processing_mode !== 'adduct_only'", ns = ns,
+        shiny::helpText("Choose the columns containing the same sample IDs. The metadata ID column can be anywhere. For lipids/metabolites in rows, data sample IDs come from column headers. Other metadata columns become PCA color and shape choices. Each upload may be up to 100 MB."),
+        shiny::helpText("Sample Type and batch annotations in the data file are excluded from lipid/metabolite measurements. Batch labels are preserved as text and available for PCA coloring (Data batch if metadata already has a batch column).")),
+      shiny::conditionalPanel("input.data_type === 'metabolomics' && input.processing_mode === 'process'", ns = ns,
         shiny::uiOutput(ns("notes_upload")),
         shiny::actionButton(ns("clear_notes"), "Clear notes"),
         shiny::helpText("Optional CSV with Metabolite and Present columns. Only exact Y entries approve original identifiers. Uploading notes also selects one signal per metabolite before intensity filtering.")),
       shiny::h4("2. Choose processing"),
       shiny::selectInput(ns("processing_mode"), "Processing", c("Process peak-area data" = "process",
-        "Skip processing — use prepared data" = "skip"), selected = "process"),
+        "Skip processing — use prepared data" = "skip",
+        "Strip adducts only — export raw data" = "adduct_only"), selected = "process"),
+      shiny::conditionalPanel("input.processing_mode === 'adduct_only'", ns = ns,
+        shiny::helpText("Upload only the peak-area file, review inputs, then strip adducts and download CSV or TSV. Every sample, control, standard and measurement is retained in the original layout."),
+        shiny::helpText("Uses the existing name cleanup, including trailing annotations after a closing parenthesis. Repeated cleaned names receive _1, _2, etc.; signals remain separate. No filtering, imputation, normalization or PCA.")),
       shiny::conditionalPanel("input.processing_mode === 'skip'", ns = ns,
         shiny::helpText("Retain supplied measurements, including zeros and negatives. No filtering, imputation, feature-name cleaning or standard removal. Existing sample-role and matching rules still apply."),
         shiny::h4("Optional PCA adjustments"),
@@ -60,16 +69,17 @@ metlip_processing_ui <- function(id) {
         shiny::selectInput(ns("direct_transform"), "Transformation", c("None" = "none", "Log2" = "log2"), selected = "none"),
         shiny::selectInput(ns("direct_scale"), "Feature scaling", stats::setNames(names(scaling_labels), scaling_labels), selected = "as_is"),
         shiny::helpText("All adjustments default to None. Changes update PCA and downloads immediately. Missing study values must be resolved upstream; no imputation is added. TSN/median/PQN and log2 require positive values.")),
-      shiny::conditionalPanel("input.processing_mode !== 'skip'", ns = ns,
+      shiny::conditionalPanel("input.processing_mode === 'process'", ns = ns,
       shiny::numericInput(ns("threshold"), "Intensity threshold (inclusive)", 10000, min = 1, step = 1000),
       shiny::numericInput(ns("presence"), "Minimum analysis-sample detection (%)", 50, min = 0, max = 100, step = 5),
       shiny::numericInput(ns("impute"), "Imputation: % of lipid minimum", 20, min = 0.01, max = 100, step = 5)),
       shiny::tags$details(shiny::tags$summary("Import and sample-role settings"),
         shiny::selectInput(ns("data_delim"), "Data delimiter", choices = c("Auto-detect" = "auto", "Comma" = ",", "Tab" = "\t")),
+        shiny::conditionalPanel("input.processing_mode !== 'adduct_only'", ns = ns,
         shiny::selectInput(ns("meta_delim"), "Metadata delimiter (text files)", choices = c("Auto-detect" = "auto", "Comma" = ",", "Tab" = "\t")),
         shiny::textInput(ns("blank_pattern"), "Blank sample-ID pattern", "^Blank(_[0-9]+)?(_batch_[0-9]+)?$"),
         shiny::textInput(ns("qc_pattern"), "QC sample-ID pattern", "^QC(_[0-9]+)?(_batch_[0-9]+)?$"),
-        shiny::helpText("Defaults recognize Blank/QC names with optional numbers and batch suffixes, such as Blank_0_batch_0001 and QC_1_batch_0002. Patterns are case-insensitive. Sample-ID matching to metadata is case-sensitive.")),
+        shiny::helpText("Defaults recognize Blank/QC names with optional numbers and batch suffixes, such as Blank_0_batch_0001 and QC_1_batch_0002. Patterns are case-insensitive. Sample-ID matching to metadata is case-sensitive."))),
       shiny::hr(), shiny::actionButton(ns("inspect"), "Review inputs", class = "btn-primary", width = "100%"),
       shiny::br(), shiny::br(), shiny::actionButton(ns("run"), "Run processing", class = "btn-primary", width = "100%"),
       shiny::helpText("Changing an input or processing setting clears the prior review and results.")),
@@ -77,8 +87,9 @@ metlip_processing_ui <- function(id) {
       shiny::uiOutput(ns("status")),
       tabs(
         shiny::tabPanel("Input review", value = "review",
+          shiny::conditionalPanel("input.processing_mode !== 'adduct_only'", ns = ns,
           shiny::checkboxInput(ns("include_blanks"), "Include blanks in downstream analysis", value = FALSE),
-          shiny::helpText("Include detected blanks alongside study samples in filtering, imputation, normalization and PCA. Blanks retain their sample role; QC precision uses QCs only. With prepared data, only the selected PCA adjustments apply. Rerun processing or reload prepared data after changing this choice."),
+          shiny::helpText("Include detected blanks alongside study samples in filtering, imputation, normalization and PCA. Blanks retain their sample role; QC precision uses QCs only. With prepared data, only the selected PCA adjustments apply. Rerun processing or reload prepared data after changing this choice.")),
           shiny::uiOutput(ns("review_panel"))),
         shiny::tabPanel("QC plots", value = "plots",
           shiny::uiOutput(ns("qc_plot_status")),
@@ -89,6 +100,8 @@ metlip_processing_ui <- function(id) {
         shiny::tabPanel("Results & downloads", value = "results",
           shiny::uiOutput(ns("results_panel"))),
         shiny::tabPanel("Methods & help", value = "help",
+          shiny::h4("Strip adducts only"),
+          shiny::p("Requires only a peak-area wide table. Review inputs, then Strip adducts to export every row and column in the uploaded layout. Only feature names change: existing cleanup removes trailing annotations after the last closing parenthesis, cholesterol water-loss adduct labels and simple trailing + adducts or -H. Repeated cleaned names receive numbered suffixes without combining signals. Sample Type and batch annotations, standards, controls, zeros, negatives and missing-value labels are retained. CSV/TSV quoting may change; measurement text does not."),
           shiny::h4("Prepared data"),
           shiny::p("Choose Skip processing, review inputs, then Load prepared data to open PCA directly. All optional adjustments default to None. Supplied feature identifiers and measurements are retained, including standards, negative values and zeros. Blank inclusion follows the Input review checkbox; incomplete QCs are listed as ineligible. Missing values in included samples prevent PCA without removing data."),
           shiny::p("None — no centering or scaling fits the supplied matrix as selected. Component percentages then describe uncentered sums of squares. Center only subtracts feature means; Pareto and unit scaling also rescale features."),
@@ -130,11 +143,14 @@ metlip_processing_server <- function(id) {
     review_epoch <- shiny::reactiveVal(0L)
     notes_upload_generation <- shiny::reactiveVal(0L)
     result <- shiny::reactiveVal(NULL)
+    adduct_review <- shiny::reactiveVal(NULL)
+    adduct_result <- shiny::reactiveVal(NULL)
+    adduct_mode <- shiny::reactive(identical(input$processing_mode, "adduct_only"))
     notice <- shiny::reactiveVal(list(kind = "info", text = "Choose both files, then click Review inputs."))
     terms <- shiny::reactive(analysis_terms(input$data_type %||% "lipidomics"))
     notes_input_id <- shiny::reactive(paste0("notes_file_", notes_upload_generation()))
     notes_upload <- shiny::reactive({
-      if (terms()$id != "metabolomics" || identical(input$processing_mode, "skip")) return(NULL)
+      if (terms()$id != "metabolomics" || !identical(input$processing_mode %||% "process", "process")) return(NULL)
       input[[notes_input_id()]]
     })
     output$notes_upload <- shiny::renderUI({
@@ -173,10 +189,12 @@ metlip_processing_server <- function(id) {
     }, ignoreNULL = FALSE, priority = 150)
 
     output$is_excel <- shiny::reactive({
+      if (adduct_mode()) return(FALSE)
       !is.null(input$meta_file) && tolower(tools::file_ext(input$meta_file$name)) %in% c("xlsx", "xls")
     })
     shiny::outputOptions(output, "is_excel", suspendWhenHidden = FALSE)
-    shiny::observeEvent(input$meta_file, {
+    shiny::observeEvent(list(input$meta_file, adduct_mode()), {
+      if (adduct_mode() || is.null(input$meta_file)) return()
       if (tolower(tools::file_ext(input$meta_file$name)) %in% c("xlsx", "xls")) {
         sheets <- tryCatch(readxl::excel_sheets(input$meta_file$datapath), error = function(e) character(0))
         shiny::updateSelectInput(session, "meta_sheet", choices = sheets, selected = if (length(sheets)) sheets[1] else character(0))
@@ -188,8 +206,10 @@ metlip_processing_server <- function(id) {
       if (is.null(sheet) || !nzchar(sheet)) 1 else sheet
     })
     peak_columns <- shiny::reactive(matching_column_names(input$peak_file, input$data_delim))
-    metadata_columns <- shiny::reactive(matching_column_names(input$meta_file, input$meta_delim,
-      selected_metadata_sheet()))
+    metadata_columns <- shiny::reactive({
+      if (adduct_mode()) return(list(columns = character(), error = NULL))
+      matching_column_names(input$meta_file, input$meta_delim, selected_metadata_sheet())
+    })
     shiny::observeEvent(peak_columns(), {
       columns <- peak_columns()$columns
       selected <- shiny::isolate(input$sample_column)
@@ -198,6 +218,7 @@ metlip_processing_server <- function(id) {
         choices = c("Auto-detect" = "", stats::setNames(columns, columns)), selected = selected)
     }, ignoreNULL = FALSE, priority = 175)
     shiny::observeEvent(metadata_columns(), {
+      if (adduct_mode()) return()
       columns <- metadata_columns()$columns
       selected <- shiny::isolate(input$metadata_column)
       if (length(selected) != 1L || !selected %in% columns)
@@ -212,7 +233,15 @@ metlip_processing_server <- function(id) {
 
     shiny::observeEvent(input$processing_mode, {
       skip <- identical(input$processing_mode, "skip")
-      shiny::updateActionButton(session, "run", label = if (skip) "Load prepared data" else "Run processing")
+      shiny::updateActionButton(session, "run", label = if (adduct_mode()) "Strip adducts" else if (skip) "Load prepared data" else "Run processing")
+      for (tab in c("plots", "compare")) {
+        if (adduct_mode()) shiny::hideTab("tabs", tab, session = session) else
+          shiny::showTab("tabs", tab, session = session)
+      }
+      if (adduct_mode()) {
+        shiny::updateTabsetPanel(session, "tabs", selected = "review")
+        notice(list(kind = "info", text = "Choose the peak-area file, then click Review inputs. Metadata is not required."))
+      }
       if (skip) {
         shiny::updateSelectInput(session, "direct_method", selected = "none")
         shiny::updateSelectInput(session, "direct_transform", selected = "none")
@@ -224,6 +253,13 @@ metlip_processing_server <- function(id) {
       s <- default_settings()
       s$data_type <- terms()$id
       s$processing_mode <- input$processing_mode %||% "process"
+      if (adduct_mode()) {
+        s$input_delimiter <- input$data_delim %||% "auto"
+        s$orientation <- input$orientation %||% "auto"
+        s$sample_name_column <- if (s$orientation == "lipids_in_rows" ||
+          is.null(input$sample_column) || !nzchar(input$sample_column)) NULL else input$sample_column
+        return(s)
+      }
       if (s$processing_mode == "process") {
       s["intensity_threshold"] <- list(input$threshold)
       s$min_presence <- input$presence / 100
@@ -244,10 +280,13 @@ metlip_processing_server <- function(id) {
       }
       s
     })
-    signature <- shiny::reactive(list(data = input$peak_file, metadata = input$meta_file,
+    signature <- shiny::reactive({
+      if (adduct_mode()) return(list(data = input$peak_file, settings = settings()))
+      list(data = input$peak_file, metadata = input$meta_file,
       notes = notes_upload(), notes_generation = notes_upload_generation(),
       sheet = input$meta_sheet, metadata_column = input$metadata_column,
-      title = project_title(), report_details = report_details(), settings = settings()))
+      title = project_title(), report_details = report_details(), settings = settings())
+    })
     reset_duplicate_review <- function() {
       duplicate_source(NULL); duplicate_choices(NULL); applied_duplicate_choices(NULL)
       duplicate_selection_report(NULL)
@@ -256,12 +295,16 @@ metlip_processing_server <- function(id) {
     }
     shiny::observeEvent(signature(), {
       reviewed(NULL); reviewed_signature(NULL); approved_signature(NULL); result(NULL)
+      adduct_review(NULL); adduct_result(NULL)
       reset_duplicate_review()
-      notice(list(kind = "info", text = "Inputs or settings changed. Click Review inputs before running."))
+      notice(list(kind = "info", text = if (adduct_mode())
+        "Choose the peak-area file, then click Review inputs. Metadata is not required." else
+        "Inputs or settings changed. Click Review inputs before running."))
     }, ignoreInit = TRUE, priority = 100)
     # Blank inclusion is a review decision: retain import/duplicate approvals,
     # invalidate downstream results, and apply the current choice on the next run.
     shiny::observeEvent(input$include_blanks, {
+      if (adduct_mode()) return()
       had_result <- !is.null(result())
       result(NULL)
       if (had_result) notice(list(kind = "info",
@@ -275,8 +318,18 @@ metlip_processing_server <- function(id) {
     })
     current_review <- shiny::reactive({
       # The status banner gives instructions once; empty outputs stay silent.
-      shiny::req(review_ready(), !is.null(reviewed()))
+      shiny::req(!adduct_mode(), review_ready(), !is.null(reviewed()))
       reviewed()
+    })
+    current_adduct_review <- shiny::reactive({
+      x <- adduct_review()
+      shiny::req(adduct_mode(), !is.null(x), identical(x$signature, signature()))
+      x
+    })
+    current_adduct_result <- shiny::reactive({
+      r <- adduct_result()
+      shiny::req(adduct_mode(), !is.null(r), identical(r$signature, signature()))
+      r
     })
     approval_key <- shiny::reactive(list(signature = signature(), revision = review_revision()))
     duplicates_applied <- shiny::reactive({
@@ -285,6 +338,7 @@ metlip_processing_server <- function(id) {
         identical(duplicate_choices(), applied_duplicate_choices()))
     })
     base_result <- shiny::reactive({
+      shiny::req(!adduct_mode())
       r <- result()
       shiny::validate(shiny::need(!is.null(r) && identical(r$signature, signature()) &&
         identical(isTRUE(r$settings$include_blanks), isTRUE(input$include_blanks)) &&
@@ -350,14 +404,25 @@ metlip_processing_server <- function(id) {
     })
     show_error <- function(e) {
       result(NULL)
+      adduct_result(NULL)
       notice(list(kind = "error", text = conditionMessage(e)))
       shiny::showNotification(conditionMessage(e), type = "error", duration = 12)
     }
 
     shiny::observeEvent(input$inspect, {
       reviewed(NULL); reviewed_signature(NULL); approved_signature(NULL); result(NULL)
+      adduct_review(NULL); adduct_result(NULL)
       reset_duplicate_review()
       tryCatch({
+        if (adduct_mode()) {
+          if (is.null(input$peak_file)) stop("Select the peak-area data file.")
+          x <- inspect_adduct_inputs(input$peak_file$datapath, settings(), input$peak_file$name)
+          x$signature <- signature()
+          adduct_review(x)
+          notice(list(kind = "info", text = "Input checks passed. Click Strip adducts to prepare the raw-data download."))
+          shiny::updateTabsetPanel(session, "tabs", selected = "review")
+          return()
+        }
         if (is.null(input$peak_file) || is.null(input$meta_file)) stop("Select both the peak-area data and metadata files.")
         if (is.null(input$metadata_column) || !nzchar(input$metadata_column))
           stop("Select the metadata sample-ID column before reviewing inputs.")
@@ -395,7 +460,16 @@ metlip_processing_server <- function(id) {
     })
     shiny::observeEvent(input$run, {
       result(NULL)
+      adduct_result(NULL)
       tryCatch({
+        if (adduct_mode()) {
+          x <- adduct_review()
+          if (is.null(x) || !identical(x$signature, signature())) stop("Click Review inputs for the current file and settings first.")
+          adduct_result(strip_adduct_data(x))
+          notice(list(kind = "info", text = "Adduct cleanup complete. All samples and measurement values are retained. Download CSV or TSV in Results & downloads."))
+          shiny::updateTabsetPanel(session, "tabs", selected = "results")
+          return()
+        }
         if (is.null(reviewed()) || !identical(reviewed_signature(), signature())) stop("Click Review inputs for the current files and settings first.")
         x <- reviewed()
         x$settings$include_blanks <- isTRUE(input$include_blanks)
@@ -579,6 +653,18 @@ metlip_processing_server <- function(id) {
 
     output$status <- shiny::renderUI({n <- notice(); shiny::div(class = paste("notice", n$kind), n$text)})
     output$review_panel <- shiny::renderUI({
+      if (adduct_mode()) {
+        x <- tryCatch(current_adduct_review(), shiny.silent.error = function(e) NULL)
+        if (is.null(x)) return(shiny::div(class = "review-empty",
+          shiny::h4("Ready to review your data"),
+          shiny::p("Select the peak-area file, then click Review inputs. Metadata is not required.")))
+        return(shiny::tagList(
+          shiny::h4("Adduct-only input review"),
+          shiny::p(paste(nrow(x$name_changes), "features ·", x$sample_count, "sample occurrences ·",
+            analysis_text(gsub("_", " ", x$orientation), x))),
+          shiny::p(paste(sum(x$name_changes$Original != x$name_changes$Cleaned), "feature names will change. All samples, annotations and measurements will be retained.")),
+          table_output(ns("adduct_name_preview"))))
+      }
       # Do not create table containers or their headings until a review exists.
       if (!review_ready()) return(shiny::div(class = "review-empty",
         shiny::h4("Ready to review your data"),
@@ -644,6 +730,8 @@ metlip_processing_server <- function(id) {
     })
     table_widget <- function(x) DT::datatable(x, rownames = FALSE, escape = TRUE, fillContainer = FALSE,
       options = list(pageLength = 10, scrollX = TRUE, lengthChange = FALSE))
+    output$adduct_name_preview <- DT::renderDT(table_widget(current_adduct_review()$name_changes), server = TRUE)
+    output$adduct_data_preview <- DT::renderDT(table_widget(current_adduct_result()$data), server = TRUE)
     output$sample_roles <- DT::renderDT({table_widget(current_review()$sample_roles)}, server = TRUE)
     output$unmatched_ids <- DT::renderDT({table_widget(data.frame(Acquired_Sample_ID = current_review()$unmatched_study_samples))}, server = TRUE)
     output$unused_metadata <- DT::renderDT({table_widget(data.frame(Acquired_Sample_ID = current_review()$unused_metadata))}, server = TRUE)
@@ -705,6 +793,21 @@ metlip_processing_server <- function(id) {
     })
     result_tables <- shiny::reactive(result_table_catalog(current_result()))
     output$results_panel <- shiny::renderUI({
+      if (adduct_mode()) {
+        r <- tryCatch(current_adduct_result(), shiny.silent.error = function(e) NULL)
+        if (is.null(r)) return(shiny::div(class = "review-empty",
+          shiny::h4("Your raw-data export will appear here"),
+          shiny::p("Upload the peak-area file, review inputs, then click Strip adducts.")))
+        return(shiny::tagList(
+          shiny::div(class = "results-heading", shiny::h3("Raw data without adducts")),
+          shiny::p(paste(nrow(r$name_changes), "features ·", r$sample_count,
+            "sample occurrences. All measurements and the original layout are retained.")),
+          shiny::div(class = "download-row",
+            shiny::downloadButton(ns("download_adduct_csv"), "CSV", class = "btn-primary"),
+            shiny::downloadButton(ns("download_adduct_tsv"), "TSV")),
+          table_output(ns("adduct_data_preview")),
+          shiny::helpText("Downloads contain every row and column, regardless of preview search or paging.")))
+      }
       r <- tryCatch(current_result(), shiny.silent.error = function(e) NULL)
       if (is.null(r)) {
         processed <- !is.null(tryCatch(base_result(), shiny.silent.error = function(e) NULL))
@@ -792,6 +895,7 @@ metlip_processing_server <- function(id) {
       report_requirements()
     })
     output$report_setup_status <- shiny::renderUI({
+      if (adduct_mode()) return(NULL)
       setup <- report_setup()
       if (setup$ready) return(shiny::p(class = "help-block", paste0("HTML reports ready",
         if (!is.null(setup$version)) paste0(" (Quarto ", setup$version, ")") else "", ".")))
@@ -816,6 +920,12 @@ metlip_processing_server <- function(id) {
     output$settings_used <- shiny::renderTable(rbind(settings_table(current_result()$settings), settings_table(current_result()$selection)), striped = TRUE)
     output$result_preview <- DT::renderDT(table_widget(selected_result_table()$data), server = TRUE)
     output$run_messages <- shiny::renderText(paste(current_result()$messages, collapse = "\n"))
+    output$download_adduct_csv <- shiny::downloadHandler(
+      filename = function() adduct_download_name(current_adduct_result(), "csv", input$metlip_id),
+      content = function(file) write_adduct_table(current_adduct_result(), file, "csv"), contentType = "text/csv")
+    output$download_adduct_tsv <- shiny::downloadHandler(
+      filename = function() adduct_download_name(current_adduct_result(), "tsv", input$metlip_id),
+      content = function(file) write_adduct_table(current_adduct_result(), file, "tsv"), contentType = "text/tab-separated-values")
     output$download_table_csv <- shiny::downloadHandler(filename = function() metlip_download_name(selected_result_table()$filename, current_result()$metlip_id),
       content = function(file) write_result_table(selected_result_table(), file, "csv"), contentType = "text/csv")
     output$download_table_tsv <- shiny::downloadHandler(filename = function() metlip_download_name(sub("\\.csv$", ".tsv", selected_result_table()$filename), current_result()$metlip_id),
@@ -891,6 +1001,7 @@ metlip_processing_server <- function(id) {
     }, contentType = "application/zip")
     # Read-only reactive interface for composition and module acceptance checks.
     list(result = current_result, review = current_review,
-      status = shiny::reactive(notice()), comparison = comparison$comparison)
+      status = shiny::reactive(notice()), comparison = comparison$comparison,
+      adduct_result = current_adduct_result, adduct_review = current_adduct_review)
   })
 }

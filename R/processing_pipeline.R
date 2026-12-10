@@ -70,11 +70,16 @@ validate_settings <- function(settings) {
   unknown <- setdiff(names(settings), names(default_settings()))
   if (length(unknown)) stop("Unknown setting(s): ", paste(unknown, collapse = ", "))
   settings <- utils::modifyList(default_settings(), settings, keep.null = TRUE)
+  if (identical(settings$processing_mode, "adduct_only")) {
+    inactive <- setdiff(names(default_settings()), c("data_type", "processing_mode",
+      "input_delimiter", "orientation", "sample_name_column"))
+    settings[inactive] <- default_settings()[inactive]
+  }
   if (!is.logical(settings$include_blanks) || length(settings$include_blanks) != 1L || is.na(settings$include_blanks))
     stop("Include blanks must be TRUE or FALSE.")
   if (!is.character(settings$processing_mode) || length(settings$processing_mode) != 1L ||
-      is.na(settings$processing_mode) || !settings$processing_mode %in% c("process", "skip"))
-    stop("Processing mode must be process or skip.")
+      is.na(settings$processing_mode) || !settings$processing_mode %in% c("process", "skip", "adduct_only"))
+    stop("Processing mode must be process, skip or adduct_only.")
   if (settings$processing_mode == "skip") {
     inactive <- c("intensity_threshold", "min_presence", "impute_fraction",
       "density_sample_alpha", "density_sample_linewidth", "density_mean_linewidth")
@@ -531,11 +536,13 @@ resolve_input_duplicates <- function(inspected, decisions) {
   inspected
 }
 
-inspect_inputs <- function(data_path, metadata_path, settings = default_settings(),
+inspect_inputs <- function(data_path, metadata_path = NULL, settings = default_settings(),
                            metadata_sheet = 1, data_name = basename(data_path),
                            metadata_name = basename(metadata_path),
                            notes_path = NULL, notes_name = NULL) {
   settings <- validate_settings(settings)
+  if (settings$processing_mode == "adduct_only") return(inspect_adduct_inputs(data_path, settings, data_name))
+  if (is.null(metadata_path)) stop("Select the sample metadata file.")
   if (settings$processing_mode == "skip") { notes_path <- NULL; notes_name <- NULL }
   notes_enabled <- !is.null(notes_path)
   if (notes_enabled && settings$data_type != "metabolomics")
@@ -731,6 +738,7 @@ metadata_with_data_batch <- function(metadata, sample_roles) {
 
 process_data <- function(inspected, exclude_unmatched = FALSE, progress = function(detail) {}) {
   settings <- validate_settings(inspected$settings)
+  if (settings$processing_mode == "adduct_only") return(strip_adduct_data(inspected))
   if (identical(inspected$duplicates_resolved, FALSE) ||
       (length(inspected$duplicate_ids) && !isTRUE(inspected$duplicates_resolved)))
     stop("Resolve all duplicate sample IDs and apply the choices before processing.")
@@ -849,43 +857,9 @@ process_data <- function(inspected, exclude_unmatched = FALSE, progress = functi
     lipid_names_original <- if (notes_enabled) selected_original_identifiers else dat$Lipid
 
     if (!notes_enabled) {
-      # keep everything through the last ')' and remove everything after it
-      # example: LPC(18:1)+H becomes LPC(18:1)
-      # this is the original cleaner's rule: it also removes other trailing annotations
-      dat <- dat %>%
-        dplyr::mutate(Lipid = gsub("\\)[^)]*$", ")", Lipid)) %>%
-
-        # remove the cholesterol water-loss label when followed by +H
-        # Chol-H2O+H and Chol -H20 +H both become Chol
-        dplyr::mutate(Lipid = gsub("^(Chol)[[:space:]]*-[[:space:]]*H2[O0][[:space:]]*[+][[:space:]]*H[[:space:]]*$", "\\1", Lipid, ignore.case = TRUE)) %>%
-
-        # remove simple trailing + adducts or -H adducts
-        dplyr::mutate(Lipid = gsub("([+][0-9]*[A-Z][A-Za-z0-9]*|-[0-9]*H)$", "", Lipid))
-
-      if (any(trimws(dat$Lipid) == "")) stop(analysis_text("Name cleaning produced an empty lipid name.", settings))
-
-      # make repeated cleaned names unique BEFORE converting to long format
-      # example: two LPC(20:3) rows become LPC(20:3)_1 and LPC(20:3)_2
-      # retain each source row as a separate feature; do not sum or average adduct signals
-      # suffixes follow input row order and skip names already in use after cleaning
-      lipid_names <- dat$Lipid
-      lipid_names_base <- lipid_names
-      duplicate_names <- unique(lipid_names[duplicated(lipid_names)])
-
-      for (lipid_name in duplicate_names) {
-        duplicate_rows <- which(lipid_names %in% lipid_name)
-        suffix <- 1L
-
-        for (row in duplicate_rows) {
-          unique_name <- paste0(lipid_name, "_", suffix)
-          while (unique_name %in% dat$Lipid) {
-            suffix <- suffix + 1L
-            unique_name <- paste0(lipid_name, "_", suffix)
-          }
-          dat$Lipid[row] <- unique_name
-          suffix <- suffix + 1L
-        }
-      }
+      names_key <- clean_feature_names(dat$Lipid, settings)
+      dat$Lipid <- names_key$cleaned
+      lipid_names_base <- names_key$base
     }
 
     if (anyDuplicated(dat$Lipid) > 0L) stop(analysis_text("Duplicate lipid names remain after cleaning.", settings))
