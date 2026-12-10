@@ -63,6 +63,7 @@ comparison_input <- function(result) {
     rownames(metadata) <- NULL
   }
   metadata$.Role <- ifelse(rownames(x) %in% qc_ids, "QC", "Study")
+  metadata$.Role[rownames(x) %in% roles$Acquired_Sample_ID[roles$Role == "Blank"]] <- "Blank"
   metadata$.Imputed_fraction <- rowMeans(!detected)
   list(x = x, observed = observed, detected = detected, study = rownames(study), qc = qc_ids,
        metadata = metadata, fill = fill, source = result, data_type = analysis_terms(result)$id)

@@ -46,8 +46,19 @@ export_feature_table <- function(table, x = NULL, columns = c("Lipid", "Lipid_or
   table
 }
 
+blank_analysis_note <- function(x) {
+  settings <- if (!is.null(x$processing_settings)) x$processing_settings else
+    if (!is.null(x$settings)) x$settings else x
+  if (isTRUE(settings$include_blanks)) {
+    if (identical(settings$processing_mode, "skip"))
+      "Blanks are included alongside study samples in the selected normalization and PCA, retaining their Blank role." else
+      "Blanks are included alongside study samples in detection filtering, imputation, normalization and PCA, retaining their Blank role. QC precision uses QCs only."
+  } else "Blanks are excluded from downstream analysis. QC precision uses QCs only."
+}
+
 default_settings <- function() {
-  list(data_type = "lipidomics", processing_mode = "process", intensity_threshold = 1e4, min_presence = 0.5, impute_fraction = 0.2,
+  list(data_type = "lipidomics", processing_mode = "process", include_blanks = FALSE,
+       intensity_threshold = 1e4, min_presence = 0.5, impute_fraction = 0.2,
        input_delimiter = "auto", metadata_delimiter = "auto", orientation = "auto",
        sample_name_column = NULL, metadata_name_column = NULL,
        blank_pattern = "^Blank(_[0-9]+)?(_batch_[0-9]+)?$",
@@ -59,6 +70,8 @@ validate_settings <- function(settings) {
   unknown <- setdiff(names(settings), names(default_settings()))
   if (length(unknown)) stop("Unknown setting(s): ", paste(unknown, collapse = ", "))
   settings <- utils::modifyList(default_settings(), settings, keep.null = TRUE)
+  if (!is.logical(settings$include_blanks) || length(settings$include_blanks) != 1L || is.na(settings$include_blanks))
+    stop("Include blanks must be TRUE or FALSE.")
   if (!is.character(settings$processing_mode) || length(settings$processing_mode) != 1L ||
       is.na(settings$processing_mode) || !settings$processing_mode %in% c("process", "skip"))
     stop("Processing mode must be process or skip.")
@@ -755,6 +768,8 @@ process_data <- function(inspected, exclude_unmatched = FALSE, progress = functi
   dat <- dat[, c("Lipid", setdiff(sample_ids, excluded_study_samples)), drop = FALSE]
   sample_ids <- names(dat)[-1L]
   study_sample_ids <- setdiff(sample_ids, c(blank_sample_ids, qc_sample_ids))
+  excluded_blank_ids <- if (settings$include_blanks) character() else blank_sample_ids
+  analysis_sample_ids <- setdiff(sample_ids, c(excluded_blank_ids, qc_sample_ids))
   intensity_cutoff <- settings$intensity_threshold
   min_presence <- settings$min_presence
   impute_fraction <- settings$impute_fraction
@@ -771,6 +786,7 @@ process_data <- function(inspected, exclude_unmatched = FALSE, progress = functi
   }
   messages <- inspected$messages
   result <- withCallingHandlers({
+    message(blank_analysis_note(settings))
     if (length(excluded_study_samples)) message("Excluded unmatched study samples: ", paste(excluded_study_samples, collapse = ", "))
     progress(analysis_text("Cleaning peak areas and lipid names", settings))
     n_negative <- 0L
@@ -913,16 +929,15 @@ process_data <- function(inspected, exclude_unmatched = FALSE, progress = functi
     progress("Assessing detection and missingness")
 
     intensity_prep <- dat %>%
-      dplyr::filter(!Acquired_Sample_ID %in% blank_sample_ids) %>%
-      dplyr::filter(!Acquired_Sample_ID %in% qc_sample_ids)
+      dplyr::filter(Acquired_Sample_ID %in% analysis_sample_ids)
 
-    if (nrow(intensity_prep) == 0L) stop("No measurements remain after excluding Blank and QC samples.")
+    if (nrow(intensity_prep) == 0L) stop("No measurements remain in the selected analysis samples.")
 
     # Cache the eligible observed intensities once for the empirical curve,
     # selected marker and subsequent hover lookups. Missing values do not enter
     # this denominator; equality at the cutoff is retained, as in the pipeline.
     intensity_index <- intensity_retention_index(intensity_prep$Value)
-    if (!length(intensity_index)) stop("All non-Blank, non-QC measurements are missing.")
+    if (!length(intensity_index)) stop("All measurements in the selected analysis samples are missing.")
     p_intensity_threshold <- intensity_retention_plot(intensity_index, intensity_cutoff)
 
     save_diagnostic_plot(p_intensity_threshold, "intensity_threshold_sensitivity.pdf", width = 10, height = 7)
@@ -956,11 +971,8 @@ process_data <- function(inspected, exclude_unmatched = FALSE, progress = functi
     # as nondetections; investigate missingness caused by acquisition or processing failures
     dat_threshold_pre <- dat %>%
 
-      # remove the blanks
-      dplyr::filter(!Acquired_Sample_ID %in% blank_sample_ids) %>%
-
-      # remove the QCs
-          dplyr::filter(!Acquired_Sample_ID %in% qc_sample_ids) %>%
+      # Include blanks only when selected during input review; QCs stay separate.
+      dplyr::filter(Acquired_Sample_ID %in% analysis_sample_ids) %>%
 
           # flag QC samples
       dplyr::mutate(is_qc = Acquired_Sample_ID %in% qc_sample_ids) %>%
@@ -975,7 +987,7 @@ process_data <- function(inspected, exclude_unmatched = FALSE, progress = functi
       dplyr::filter(any(Value[!is_qc] > 0)) %>%
       dplyr::ungroup()
 
-    if (nrow(dat_threshold_pre) == 0L) stop(analysis_text("No lipids have study-sample values at or above the selected intensity threshold.", settings))
+    if (nrow(dat_threshold_pre) == 0L) stop(analysis_text("No lipids have analysis-sample values at or above the selected intensity threshold.", settings))
 
     # visualization
     # calculate the per-lipid missingness from the thresholded data
@@ -1002,7 +1014,7 @@ process_data <- function(inspected, exclude_unmatched = FALSE, progress = functi
       ggplot2::labs(x = "Lipid Rank", y = "Percent Samples Missing", title = "Per-lipid Missingness",
            subtitle = paste0("Selected maximum missingness: ", format(100 * (1 - min_presence)), "% (red line); ",
                              sum(missingness$presence < min_presence), " additional features removed"),
-           caption = "Features with no study-sample detections were removed before this plot. Dashed lines show 25% and 50% reference cutoffs.") +
+           caption = "Features with no detections in the selected analysis samples were removed before this plot. Dashed lines show 25% and 50% reference cutoffs.") +
       ggplot2::theme_minimal()
 
     save_diagnostic_plot(p_lipid_missingness, "per_lipid_missingness.pdf", width = 10, height = 7)
@@ -1024,7 +1036,7 @@ process_data <- function(inspected, exclude_unmatched = FALSE, progress = functi
     #### Missing Value Imputation ####
     progress("Imputing and applying total sum normalization")
     # Impute missing/below-threshold values with the selected fraction of each lipid minimum.
-    # Blank and QC samples are excluded before this minimum is calculated.
+    # The selected analysis samples determine this minimum; QCs stay separate.
     dat_imputed <- dat_threshold %>%
       dplyr::group_by(Lipid) %>%
       dplyr::mutate(min_nonzero = min(Value[Value > 0], na.rm = TRUE), Value_imputed = dplyr::if_else(Value == 0, impute_fraction * min_nonzero, Value)) %>%
@@ -1241,15 +1253,17 @@ process_data <- function(inspected, exclude_unmatched = FALSE, progress = functi
     summary <- data.frame(
       Metric = c("Input lipid features", "Negative peak areas set to zero", "Standards preserved separately", "All-missing lipid rows removed",
                  "Cleaned lipid features", "Unmatched study samples excluded", "Retained study samples", "Blank controls excluded before imputation",
-                 "QC controls retained separately for comparison", "Lipids with no study detections removed", "Lipids removed by detection-proportion filter",
+                 "QC controls retained separately for comparison", "Lipids with no analysis-sample detections removed", "Lipids removed by detection-proportion filter",
                  "Retained lipid features", "Imputed measurements", "Final measurements",
                  "Duplicate sample IDs reviewed", "Duplicate IDs excluded entirely", "Duplicate-review peak-area occurrences excluded", "Duplicate-review metadata rows excluded"),
       Value = c(n_input_features, n_negative, n_standards, nrow(dat_removed_na), nrow(cleaned),
-                length(excluded_study_samples), length(study_sample_ids), length(blank_sample_ids), length(qc_sample_ids),
+                length(excluded_study_samples), length(study_sample_ids), length(excluded_blank_ids), length(qc_sample_ids),
                 n_no_detections, n_presence_removed, n_final_features, n_imputed, nrow(dat_tsn),
                 nrow(duplicate_resolutions), sum(duplicate_resolutions$Action == "exclude"),
                 sum(duplicate_audit$Source == "Peak-area data" & duplicate_audit$Status == "Excluded"),
                 sum(duplicate_audit$Source == "Metadata" & duplicate_audit$Status == "Excluded")))
+    summary <- rbind(summary, data.frame(Metric = "Blank controls included in downstream analysis",
+      Value = length(intersect(blank_sample_ids, analysis_sample_ids))))
     if (notes_enabled) summary <- rbind(summary, data.frame(
       Metric = c("Signals excluded by peak-picking notes", "Additional approved signals collapsed",
         "Metabolites retained by peak-picking notes before detection filtering"),

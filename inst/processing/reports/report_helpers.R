@@ -21,7 +21,8 @@ report_label <- function(x) {
     Top10_mean_missing_fraction = "Top 10: mean nondetection fraction", Top10_median_QC_RSD = "Top 10: median QC RSD (%)",
     Variance_percent = "Component contribution (%)", Cumulative_percent = "Cumulative contribution (%)",
     rsd_limit = "QC RSD threshold (%)", detection = "QC detection fraction", min_qc = "Minimum observed QCs",
-    intensity_threshold = "Intensity threshold (input peak-area units)", min_presence = "Minimum study detection fraction",
+    intensity_threshold = "Intensity threshold (input peak-area units)", min_presence = "Minimum analysis-sample detection fraction",
+    include_blanks = "Include blanks in downstream analysis",
     impute_fraction = "Imputation fraction of feature minimum", method = "Sample normalization",
     transform = "PCA transformation", scaling = "PCA centering / scaling", reference = "PQN reference population")
   out <- unname(labels[x]); missing <- is.na(out)
@@ -100,10 +101,10 @@ report_modules <- function(r) {
   data.frame(Module = c("Sample and feature accounting", "Detection and missingness", "Normalization", "QC precision", "PCA"),
     Anchor = c("sample-accounting", "detection-missingness", "normalization-qc", "qc-evidence", "pca-results"),
     Status = c(if (present(r$summary)) "Available" else "Not recorded", detection, normalization, qc$status, pca),
-    Evidence = c(paste(report_value(r$normalized_dimensions["samples"]), "retained study samples;",
+    Evidence = c(paste(report_value(r$normalized_dimensions["samples"]), "retained analysis samples;",
         report_value(r$normalized_dimensions["features"]), "retained features."),
       if (isTRUE(r$processing_skipped)) "Prepared-data mode: filtering and imputation were skipped." else
-        paste("Imputed study measurements:", report_number(report_summary_metric(r, "Imputed measurements"), 0),
+        paste("Imputed analysis measurements:", report_number(report_summary_metric(r, "Imputed measurements"), 0),
           "of", report_number(report_summary_metric(r, "Final measurements"), 0), "retained measurements."),
       if (!is.null(r$analysis_error)) r$analysis_error else paste("Selected method:", report_method(report_setting(r$selection, "method"))),
       qc$reason,
