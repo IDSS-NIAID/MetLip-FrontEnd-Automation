@@ -114,7 +114,7 @@ test_that("changing blank inclusion retains review decisions and requires refres
     session$setInputs(run = 1)
     expect_false(is.null(base_result()))
     expect_false(base_result()$settings$include_blanks)
-    expect_identical(base_result()$app_version, "2.5.1")
+    expect_identical(base_result()$app_version, as.character(utils::packageVersion("MetLipAutomation")))
     session$setInputs(include_blanks = TRUE)
     expect_null(result())
     expect_true(review_ready())

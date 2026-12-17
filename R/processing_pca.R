@@ -305,7 +305,7 @@ pca_point_data <- function(pca, color = "", mode = "auto", shape = ".Role") {
   d
 }
 
-pca_point_layers <- function(d, color = "", shape = ".Role", size = 2.8, alpha = .85) {
+pca_point_layers <- function(d, color = "", shape = ".Role", size = 2.8, alpha = .85, colors = NULL) {
   mapping <- if (nzchar(color) && nzchar(shape)) ggplot2::aes(color = .color, shape = .shape) else
     if (nzchar(color)) ggplot2::aes(color = .color) else
       if (nzchar(shape)) ggplot2::aes(shape = .shape) else ggplot2::aes()
@@ -313,8 +313,14 @@ pca_point_layers <- function(d, color = "", shape = ".Role", size = 2.8, alpha =
   if (!nzchar(color)) args$color <- "#176d80"
   if (!nzchar(shape)) args$shape <- 16
   layers <- list(do.call(ggplot2::geom_point, args))
-  if (nzchar(color)) layers <- c(layers, list(pca_color_scale(color,
-    if (is.numeric(d$.color)) "continuous" else "categorical")))
+  if (nzchar(color)) {
+    scale <- if (is.factor(d$.color)) {
+      if (is.null(colors)) colors <- pca_palette_colors("Dark 2", levels(d$.color))
+      ggplot2::scale_color_manual(name = pca_metadata_label(color), values = colors,
+        limits = c(levels(d$.color), if (anyNA(d$.color)) NA_character_), na.value = "grey65", drop = FALSE)
+    } else pca_color_scale(color, "continuous")
+    layers <- c(layers, list(scale))
+  }
   if (nzchar(shape)) {
     shapes <- stats::setNames(pca_shape_palette[seq_len(nlevels(d$.shape))], levels(d$.shape))
     layers <- c(layers, list(ggplot2::scale_shape_manual(name = pca_metadata_label(shape),
@@ -396,14 +402,14 @@ pca_check_axes <- function(pca, x, y = "") {
   if (nzchar(y) && (!y %in% pcs || identical(x, y))) stop("Select two different available principal components.")
 }
 
-pca_scores_plot <- function(pca, x = "PC1", y = "PC2", color = "", mode = "auto", labels = FALSE, shape = ".Role") {
+pca_scores_plot <- function(pca, x = "PC1", y = "PC2", color = "", mode = "auto", labels = FALSE, shape = ".Role", colors = NULL) {
   pca_check_axes(pca, x, y)
   d <- pca_point_data(pca, color, mode, shape)
   d$.x <- d[[x]]
   d$.y <- if (nzchar(y)) d[[y]] else 0
   p <- ggplot2::ggplot(d, ggplot2::aes(x = .x, y = .y)) +
     pca_origin_layers()
-  p <- p + pca_point_layers(d, color, shape, size = 3, alpha = .8)
+  p <- p + pca_point_layers(d, color, shape, size = 3, alpha = .8, colors = colors)
   if (labels) p <- p + ggplot2::geom_text(ggplot2::aes(label = Acquired_Sample_ID),
     check_overlap = TRUE, vjust = -0.8, size = 3)
   p <- p + ggplot2::labs(title = "PCA sample scores", subtitle = pca_plot_context(pca),
@@ -413,11 +419,11 @@ pca_scores_plot <- function(pca, x = "PC1", y = "PC2", color = "", mode = "auto"
 }
 
 pca_loadings_plot <- function(pca, x = "PC1", y = "PC2", top_n = 15L,
-                              feature_color = "", feature_mode = "categorical", feature_shape = "") {
+                              feature_color = "", feature_mode = "categorical", feature_shape = "", colors = NULL) {
   pca_check_axes(pca, x, y)
   if (length(top_n) != 1L || !is.finite(top_n) || top_n < 0 || top_n > 100 || top_n != as.integer(top_n))
     stop("Number of loading labels must be a whole number from 0 to 100.")
-  points <- pathway_point_data(pca$loadings, pca$pathway_annotation, feature_color, feature_mode, feature_shape)
+  points <- pathway_point_data(pca$loadings, pca$pathway_annotation, feature_color, feature_mode, feature_shape, colors)
   d <- points$data
   mapped <- !is.null(points$color) || !is.null(points$shape)
   d$.x <- d[[x]]
@@ -516,7 +522,7 @@ prepare_pca_biplot <- function(pca, x = "PC1", y = "PC2", top_n = 15L,
     has_qc = nrow(pca$qc_analysis_matrix) > 0)
 }
 
-pca_biplot_plot <- function(prepared) {
+pca_biplot_plot <- function(prepared, scores_colors = NULL, arrow_colors = NULL) {
   d <- prepared$samples; a <- prepared$arrows; s <- prepared$settings
   # Insert display-only line breaks without changing any identifier characters.
   a$.label <- vapply(a$Lipid, function(id) {
@@ -533,7 +539,7 @@ pca_biplot_plot <- function(prepared) {
   multiplier <- s$biplot_effective_c
   feature_color <- if (is.null(s$biplot_feature_color)) "" else s$biplot_feature_color
   points <- pathway_point_data(a, prepared$pathway_annotation, feature_color,
-    if (is.null(s$biplot_feature_mode)) "categorical" else s$biplot_feature_mode)
+    if (is.null(s$biplot_feature_mode)) "categorical" else s$biplot_feature_mode, colors = arrow_colors)
   arrows <- if (is.null(points$color)) list(ggplot2::geom_segment(data = a, inherit.aes = FALSE,
       ggplot2::aes(x = 0, y = 0, xend = Displayed_x, yend = Displayed_y),
       color = "grey40", alpha = .75, arrow = grid::arrow(length = grid::unit(.15, "cm")))) else
@@ -543,7 +549,7 @@ pca_biplot_plot <- function(prepared) {
     ggplot2::geom_text(data = a, inherit.aes = FALSE,
       ggplot2::aes(x = Displayed_x, y = Displayed_y, label = .label),
       color = "grey30", check_overlap = TRUE, hjust = "inward", vjust = "inward", size = 3, lineheight = .9)
-  p <- p + pca_point_layers(d, prepared$color, prepared$shape)
+  p <- p + pca_point_layers(d, prepared$color, prepared$shape, colors = scores_colors)
   if (s$biplot_labels) p <- p + ggplot2::geom_text(ggplot2::aes(label = Acquired_Sample_ID),
     check_overlap = TRUE, vjust = -0.8, size = 3)
   scope <- prepared$scope
@@ -579,7 +585,7 @@ pca_pairs_facet <- function() {
     })
 }
 
-pca_pairs_plot <- function(pca, pcs, color = "", mode = "auto", shape = ".Role") {
+pca_pairs_plot <- function(pca, pcs, color = "", mode = "auto", shape = ".Role", colors = NULL) {
   pcs <- unique(pcs)
   if (length(pcs) < 2L || length(pcs) > 6L || !all(pcs %in% colnames(pca$model$rotation)))
     stop("Select two to six available PCs for the scores pairs plot.")
@@ -606,7 +612,7 @@ pca_pairs_plot <- function(pca, pcs, color = "", mode = "auto", shape = ".Role")
   bounds <- diagonal[rep(seq_along(pcs), each = 2L), c(".x", ".y", ".row", ".column")]
   bounds$.x <- bounds$.y <- unlist(lapply(pcs, function(pc) range(scores[[pc]])), use.names = FALSE)
   p <- ggplot2::ggplot(d, ggplot2::aes(x = .x, y = .y))
-  p <- p + pca_point_layers(d, color, shape, size = 1.7, alpha = .8)
+  p <- p + pca_point_layers(d, color, shape, size = 1.7, alpha = .8, colors = colors)
   p + ggplot2::geom_blank(data = bounds) +
     ggplot2::geom_text(data = diagonal, ggplot2::aes(label = .label), size = 3.5) +
     pca_pairs_facet() +
@@ -717,12 +723,12 @@ write_pca_bundle <- function(pca, directory, view = NULL, zoom = list(), snapsho
       paste(names(z$facets), unlist(z$facets), sep = "=", collapse = "; ")),
       paste0(kind, "_zoom_", c("xmin", "xmax", "ymin", "ymax", "facets")))
   }))
-  write_table(as_settings(c(view[!grepl("^biplot_", names(view))], biplot_settings, as.list(zoom_settings))), "PCA_plot_settings.csv")
+  write_table(as_settings(c(pca_view_settings(view[!grepl("^biplot_", names(view))]), biplot_settings, as.list(zoom_settings))), "PCA_plot_settings.csv")
   if (is.null(snapshot)) {
     plots <- list(scree = pca_scree_plot(pca))
     if (length(pcs)) {
-      plots$scores <- pca_scores_plot(pca, view$x, view$y, view$color, view$mode, view$labels, shape = view$shape)
-      plots$loadings <- pca_loadings_plot(pca, view$x, view$y, view$top_n, view$feature_color, view$feature_mode, view$feature_shape)
+      plots$scores <- pca_scores_plot(pca, view$x, view$y, view$color, view$mode, view$labels, shape = view$shape, colors = view$scores_colors)
+      plots$loadings <- pca_loadings_plot(pca, view$x, view$y, view$top_n, view$feature_color, view$feature_mode, view$feature_shape, colors = view$loadings_colors)
       unlink(file.path(directory, paste0("PCA_", c("scores", "loadings"), "_status.txt")))
     } else {
       unlink(file.path(directory, "plots", paste0("PCA_", c("scores", "loadings"), ".pdf")))
@@ -730,9 +736,10 @@ write_pca_bundle <- function(pca, directory, view = NULL, zoom = list(), snapsho
         "Plot omitted: no PCs meet the 5% cutoff. Full tables and the fitted model are retained.",
         file.path(directory, paste0("PCA_", kind, "_status.txt")))
     }
-    if (!inherits(biplot, "error")) plots$biplot <- pca_biplot_plot(biplot)
+    if (!inherits(biplot, "error")) plots$biplot <- pca_biplot_plot(biplot, view$scores_colors,
+      if (identical(view$biplot_feature_color, view$feature_color)) view$loadings_colors)
     if (length(view$pairs) >= 2L) {
-      plots$pairs <- pca_pairs_plot(pca, view$pairs, view$color, view$mode, shape = view$shape)
+      plots$pairs <- pca_pairs_plot(pca, view$pairs, view$color, view$mode, shape = view$shape, colors = view$scores_colors)
       unlink(file.path(directory, "PCA_pairs_status.txt"))
     } else {
       unlink(file.path(directory, "plots", "PCA_pairs.pdf"))
@@ -887,7 +894,11 @@ pca_ui <- function(id) {
         shiny::tableOutput(ns("variance"))),
       shiny::tabPanel("Tables", value = "tables", shiny::h4("Sample scores and metadata"), table_output(ns("scores_table")),
         shiny::uiOutput(ns("loadings_heading")), table_output(ns("loadings_table")),
-        shiny::h4("Features omitted from PCA"), table_output(ns("removed_table")))),
+        shiny::h4("Features omitted from PCA"), table_output(ns("removed_table"))),
+      shiny::tabPanel("Pallette chooser", value = "palette",
+        shiny::helpText("Choose a palette to replace all group colors for a field, or enter a hex code for an individual group."),
+        shiny::fluidRow(pca_palette_ui(ns("scores_palette"), "Scores"),
+          pca_palette_ui(ns("loadings_palette"), "Loadings")))),
     shiny::uiOutput(ns("downloads")),
     shiny::helpText("Prepared-data downloads are available directly. With processing enabled, commit a comparison workflow first. QC handling applies immediately to final tables, figures and reports. Blank inclusion follows the Input review checkbox. Included blanks participate in the fit in every QC mode. Prepared QCs require complete measurements and receive no imputation."),
     shiny::tags$details(shiny::tags$summary("PCA methods and interpretation"),
@@ -1049,7 +1060,15 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
       biplot_feature_color = pathway_field(pathways$annotation(), input$biplot_feature_color,
         pathway_default_field(pathways$annotation(), analysis_terms(fit())$id)),
       biplot_feature_mode = if (is.null(input$biplot_feature_mode)) "categorical" else input$biplot_feature_mode))
-    export_view <- shiny::reactive(c(view(), biplot_view()))
+    scores_palette <- pca_palette_server("scores_palette", shiny::reactive(view()$color),
+      shiny::reactive(metadata_color_spec(fit()$metadata, view()$color, view()$mode)),
+      "Choose a field under Color scores by metadata.", field_label = pca_metadata_label)
+    loadings_palette <- pca_palette_server("loadings_palette", shiny::reactive(view()$feature_color),
+      shiny::reactive(pathway_spec(pathways$annotation(), view()$feature_color, view()$feature_mode)),
+      "In Loadings, choose a field under Color loadings by pathway. Upload pathway annotations to enable that selector.")
+    export_view <- shiny::reactive(c(view(), biplot_view(), list(
+      scores_palette = scores_palette$selected(), scores_colors = scores_palette$colors(),
+      loadings_palette = loadings_palette$selected(), loadings_colors = loadings_palette$colors())))
     biplot_scale <- shiny::reactive({
       pca_require_plot_components(fit(), "biplot")
       a <- axes()
@@ -1066,10 +1085,11 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
       tryCatch({
         pca_require_plot_components(p, kind, v$pairs)
         switch(kind,
-        scores = pca_scores_plot(p, v$x, v$y, v$color, v$mode, v$labels, shape = v$shape),
-        loadings = pca_loadings_plot(p, v$x, v$y, v$top_n, v$feature_color, v$feature_mode, v$feature_shape),
-        biplot = pca_biplot_plot(biplot_data()),
-        pairs = pca_pairs_plot(p, v$pairs, v$color, v$mode, shape = v$shape),
+        scores = pca_scores_plot(p, v$x, v$y, v$color, v$mode, v$labels, shape = v$shape, colors = scores_palette$colors()),
+        loadings = pca_loadings_plot(p, v$x, v$y, v$top_n, v$feature_color, v$feature_mode, v$feature_shape, colors = loadings_palette$colors()),
+        biplot = pca_biplot_plot(biplot_data(), scores_palette$colors(),
+          if (identical(biplot_view()$biplot_feature_color, v$feature_color)) loadings_palette$colors()),
+        pairs = pca_pairs_plot(p, v$pairs, v$color, v$mode, shape = v$shape, colors = scores_palette$colors()),
         scree = pca_scree_plot(p), stop("Choose a plot tab before downloading a plot."))
       },
         error = function(e) { shiny::validate(shiny::need(FALSE, conditionMessage(e))) })
@@ -1156,7 +1176,8 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
       state <- fit_state()
       if (is.null(state$fit)) return(NULL)
       ns <- session$ns
-      shiny::div(class = "download-row", shiny::downloadButton(ns("download_plot"), "Current plot (PDF)"),
+      shiny::div(class = "download-row",
+        if (length(input$plot_tab) && input$plot_tab %in% plot_kinds) shiny::downloadButton(ns("download_plot"), "Current plot (PDF)"),
         shiny::downloadButton(ns("download_scores"), "Scores (CSV)"), shiny::downloadButton(ns("download_loadings"), "Loadings (CSV)"),
         shiny::downloadButton(ns("download_bundle"), "PCA results + plots (ZIP)"))
     })

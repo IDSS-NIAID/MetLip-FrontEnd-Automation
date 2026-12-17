@@ -23,14 +23,16 @@
     },
     "MetLipAutomation": {
       "Package": "MetLipAutomation",
-      "Version": "2.5.1",
+      "Version": "2.6.0",
       "Source": "Local",
       "RemoteType": "local",
-      "RemoteUrl": "renv/cellar/MetLipAutomation_2.5.1.tar.gz",
+      "RemoteUrl": "renv/cellar/MetLipAutomation_2.6.0.tar.gz",
       "Requirements": [
         "dplyr",
         "DT",
+        "fishualize",
         "ggplot2",
+        "ggsci",
         "grDevices",
         "grid",
         "gtable",
@@ -56,6 +58,7 @@
         "tidyr",
         "tools",
         "utils",
+        "withr",
         "writexl",
         "zip"
       ]
@@ -174,6 +177,12 @@
       "Source": "Repository",
       "Repository": "CRAN"
     },
+    "downloader": {
+      "Package": "downloader",
+      "Version": "0.4.1",
+      "Source": "Repository",
+      "Repository": "CRAN"
+    },
     "dplyr": {
       "Package": "dplyr",
       "Version": "1.2.1",
@@ -195,6 +204,12 @@
     "fastmap": {
       "Package": "fastmap",
       "Version": "1.2.0",
+      "Source": "Repository",
+      "Repository": "CRAN"
+    },
+    "fishualize": {
+      "Package": "fishualize",
+      "Version": "0.2.3",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -234,6 +249,12 @@
       "Source": "Repository",
       "Repository": "CRAN"
     },
+    "ggsci": {
+      "Package": "ggsci",
+      "Version": "5.2.0",
+      "Source": "Repository",
+      "Repository": "CRAN"
+    },
     "ggstats": {
       "Package": "ggstats",
       "Version": "0.14.0",
@@ -243,6 +264,12 @@
     "glue": {
       "Package": "glue",
       "Version": "1.8.1",
+      "Source": "Repository",
+      "Repository": "CRAN"
+    },
+    "gridExtra": {
+      "Package": "gridExtra",
+      "Version": "2.3.1",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -411,6 +438,12 @@
     "pkgconfig": {
       "Package": "pkgconfig",
       "Version": "2.0.3",
+      "Source": "Repository",
+      "Repository": "CRAN"
+    },
+    "png": {
+      "Package": "png",
+      "Version": "0.1-9",
       "Source": "Repository",
       "Repository": "CRAN"
     },
