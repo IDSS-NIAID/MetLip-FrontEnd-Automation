@@ -79,7 +79,7 @@ This tab creates plate-loading files and run sequences.
 2.  Select **Load Data**. Uploaded files must include a supported submitted-sample ID column, `Acquired Sample ID`, `Acquired Sample Name`, and `Notes`.
 3.  Assign sample matrix/matrices:
     - For one matrix, enter its name.
-    - For multiple matrices, enter each matrix name, choose **Select Sample Range**, then click the first and last sample in the reference table and add the range. Ranges follow the displayed submitted-sample order.
+    - For multiple matrices, enter each matrix name, choose **Select sample range**, then click the first and last sample in the reference table and add the range. The table shows each submitted sample ID once, with available metadata, and omits acquisition IDs, acquired names and MS methods. Ranges follow original workbook order, including samples on other pages or hidden by a search. Matrix assignments apply to every acquired record for each submitted sample; the full acquisition data is retained for sequences. Differing metadata values are displayed together, separated by `|`.
 4.  Select **Validate & Preview**. The app adds `Project_ID`, `Acquired_Sample_ID`, and processing date fields. It derives `MS_method` from the text following the final underscore in each acquired sample name.
 5.  Choose randomization behavior:
     - **No Randomization** preserves plate-loading order.
@@ -88,6 +88,7 @@ This tab creates plate-loading files and run sequences.
 7.  Select **Generate Sequence**, then **Download**. The ZIP contains:
     - `plate_data/`: one CSV and one Excel plate-loading file per matrix.
     - `sequences/`: CSV sequence files, one per MS method, matrix, and batch.
+    - `injection_order.csv`: one row per planned injection, in the exact generated sequence order, including QC and blanks. `IO` starts at 1 within each `Sequence_File`. `Sample_Name` preserves the instrument sequence name, including existing QC/Blank counters; `Injection_Type` and `Injection_Counter` identify the controls separately. Sample rows include the full acquisition-level metadata, acquired sample ID and MS method. Control rows leave unavailable sample metadata blank. An uploaded column that conflicts with a generated export column is retained under a `Metadata_` name.
 
 Sequence files begin with four blanks, then one QC and one blank; insert a QC and blank between sample chunks at the selected interval; and end with one QC and one blank. Default QC and blank locations are plate 3, vials 53 and 54, respectively; the dashboard exposes them as editable inputs.
 
