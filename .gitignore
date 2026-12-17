@@ -8,4 +8,3 @@ rsconnect/
 
 *.csv
 !deploy/connect/DEPENDENCIES.csv
-!inst/extdata/pca_fish_names.csv
