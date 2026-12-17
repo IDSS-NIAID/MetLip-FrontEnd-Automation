@@ -1,7 +1,7 @@
 comparison_defaults <- function(data_type = "lipidomics") {
   lipidomics <- analysis_terms(data_type)$id == "lipidomics"
-  list(left_method = "tsn", left_scale = if (lipidomics) "pareto" else "unit",
-    right_method = if (lipidomics) "pqn" else "tsn", right_scale = "pareto",
+  list(left_method = "tsn", left_scale = "unit",
+    right_method = if (lipidomics) "pqn" else "tsn", right_scale = "unit",
     selected_method = "tsn", selected_scale = if (lipidomics) "pareto" else "unit")
 }
 
@@ -42,14 +42,14 @@ comparison_ui <- function(id, processing_ns = identity) {
     shiny::helpText("Drag a box to zoom. Double-click or click Reset zoom to restore the full view. For plots with multiple panels, zoom focuses the selected panel."),
     shiny::fluidRow(class = "comparison-plots",
       shiny::column(6, shiny::selectInput(ns("left_method"), "Left normalization", method_choices, selected = defaults$left_method),
-        shiny::selectInput(ns("left_scale"), "Left scaling", stats::setNames(names(scaling_labels), scaling_labels), selected = defaults$left_scale),
+        shiny::selectInput(ns("left_scale"), "Left scaling", scale_choices, selected = defaults$left_scale),
         legend_figure_ui(htmltools::tagAppendAttributes(export_plot_output(shiny::plotOutput(ns("left_plot"), height = "540px", click = ns("left_click"),
           dblclick = ns("left_dblclick"), brush = shiny::brushOpts(ns("left_brush"), resetOnNew = TRUE)), "comparison_left"),
           `data-zoom-complete` = ns("left_brush_end")), ns("left_legend_ui"), "540px"),
         shiny::div(class = "download-row",
           shiny::actionButton(ns("left_reset"), "Reset zoom"))),
       shiny::column(6, shiny::selectInput(ns("right_method"), "Right normalization", method_choices, selected = defaults$right_method),
-        shiny::selectInput(ns("right_scale"), "Right scaling", stats::setNames(names(scaling_labels), scaling_labels), selected = defaults$right_scale),
+        shiny::selectInput(ns("right_scale"), "Right scaling", scale_choices, selected = defaults$right_scale),
         legend_figure_ui(htmltools::tagAppendAttributes(export_plot_output(shiny::plotOutput(ns("right_plot"), height = "540px", click = ns("right_click"),
           dblclick = ns("right_dblclick"), brush = shiny::brushOpts(ns("right_brush"), resetOnNew = TRUE)), "comparison_right"),
           `data-zoom-complete` = ns("right_brush_end")), ns("right_legend_ui"), "540px"),

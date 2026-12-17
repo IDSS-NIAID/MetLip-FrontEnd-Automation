@@ -1,6 +1,6 @@
 Package: MetLipAutomation
 Title: MetLip front end automation
-Version: 0.0-3
+Version: 2.6.0
 Authors@R: c(person('Ian', 'Lacroix', email = 'ian.lacroix@nih.gov',
                     role = c('cre', 'aut')),
              person('Randy', 'Johnson', email = 'randall.johnson@nih.gov',
@@ -13,7 +13,9 @@ Remotes:
 Imports:
   dplyr,
   DT,
+  fishualize,
   ggplot2,
+  ggsci (>= 5.2.0),
   grDevices,
   grid,
   gtable,
@@ -27,7 +29,7 @@ Imports:
   qcdrift,
   readxl,
   rlang,
-  scales,
+  scales (>= 1.4.0),
   shiny,
   shinydashboard,
   shinyjs,
@@ -38,6 +40,7 @@ Imports:
   tibble,
   tools,
   utils,
+  withr,
   writexl,
   zip
 URL: https://github.com/IDSS-NIAID/MetLip-FrontEnd-Automation

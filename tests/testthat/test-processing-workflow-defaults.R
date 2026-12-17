@@ -16,6 +16,10 @@ test_that("data-type defaults require confirmation and commit the matching PCA w
   for (data_type in c("metabolomics", "lipidomics")) {
     result$data_type <- result$settings$data_type <- data_type
     expected_scale <- if (data_type == "metabolomics") "unit" else "pareto"
+    defaults <- comparison_defaults(data_type)
+    expect_identical(defaults$left_scale, "unit")
+    expect_identical(defaults$right_scale, "unit")
+    expect_identical(defaults$selected_scale, expected_scale)
     base <- shiny::reactiveVal(result)
     modal <- NULL
     updates <- new.env(parent = emptyenv())
@@ -27,7 +31,8 @@ test_that("data-type defaults require confirmation and commit the matching PCA w
     }
     shiny::testServer(comparison_server, args = list(base_result = base), session = mock, {
       session$setInputs(selected_method = "tsn", selected_scale = expected_scale,
-        left_method = "tsn", left_scale = expected_scale, right_method = "pqn", right_scale = "pareto",
+        left_method = defaults$left_method, left_scale = defaults$left_scale,
+        right_method = defaults$right_method, right_scale = defaults$right_scale,
         transform = "none", color = ".Role", color_mode = "auto", scope = "all", plot = "scores",
         sample = "", feature = "F1", observed = FALSE, rationale = "")
       session$setInputs(compare = 1)

@@ -1,8 +1,8 @@
 # MetLip Front-End Automation
 
-`MetLipAutomation` is an R package and three-tab Shiny dashboard for metabolomics and lipidomics. It supports Technology Accessioning System (TAS) sample retrieval, acquired-sample naming, plate metadata, SciexOS sequence files, and independent processing of acquired data with MetLip Processing v2.5.1.
+`MetLipAutomation` is an R package and three-tab Shiny dashboard for metabolomics and lipidomics. It supports Technology Accessioning System (TAS) sample retrieval, acquired-sample naming, plate metadata, SciexOS sequence files, and independent processing of acquired data with MetLip Processing v2.6.0.
 
-The integrated version in this workspace is an **unpublished local candidate**. Package version `2.5.1` does not identify these changes on GitHub. No integration commit has been published or verified. Use the local candidate below; install from GitHub only after a tested full commit SHA has been recorded.
+The integrated version in this workspace is an **unpublished local candidate**. Package version `2.6.0` does not identify these changes on GitHub. No integration commit has been published or verified. Use the local candidate below; install from GitHub only after a tested full commit SHA has been recorded.
 
 The repository contains:
 
@@ -79,7 +79,7 @@ This tab creates plate-loading files and run sequences.
 2.  Select **Load Data**. Uploaded files must include a supported submitted-sample ID column, `Acquired Sample ID`, `Acquired Sample Name`, and `Notes`.
 3.  Assign sample matrix/matrices:
     - For one matrix, enter its name.
-    - For multiple matrices, enter each matrix name, choose **Select sample range**, then click the first and last sample in the reference table and add the range. The table shows each submitted sample ID once, with available metadata, and omits acquisition IDs, acquired names and MS methods. Ranges follow original workbook order, including samples on other pages or hidden by a search. Matrix assignments apply to every acquired record for each submitted sample; the full acquisition data is retained for sequences. Differing metadata values are displayed together, separated by `|`.
+    - For multiple matrices, enter each matrix name, choose **Select Sample Range**, then click the first and last sample in the reference table and add the range. Ranges follow the displayed submitted-sample order.
 4.  Select **Validate & Preview**. The app adds `Project_ID`, `Acquired_Sample_ID`, and processing date fields. It derives `MS_method` from the text following the final underscore in each acquired sample name.
 5.  Choose randomization behavior:
     - **No Randomization** preserves plate-loading order.
@@ -88,7 +88,6 @@ This tab creates plate-loading files and run sequences.
 7.  Select **Generate Sequence**, then **Download**. The ZIP contains:
     - `plate_data/`: one CSV and one Excel plate-loading file per matrix.
     - `sequences/`: CSV sequence files, one per MS method, matrix, and batch.
-    - `injection_order.csv`: one row per planned injection, in the exact generated sequence order, including QC and blanks. `IO` starts at 1 within each `Sequence_File`. `Sample_Name` preserves the instrument sequence name, including existing QC/Blank counters; `Injection_Type` and `Injection_Counter` identify the controls separately. Sample rows include the full acquisition-level metadata, acquired sample ID and MS method. Control rows leave unavailable sample metadata blank. An uploaded column that conflicts with a generated export column is retained under a `Metadata_` name.
 
 Sequence files begin with four blanks, then one QC and one blank; insert a QC and blank between sample chunks at the selected interval; and end with one QC and one blank. Default QC and blank locations are plate 3, vials 53 and 54, respectively; the dashboard exposes them as editable inputs.
 
@@ -97,6 +96,8 @@ Sequence files begin with four blanks, then one QC and one blank; insert a QC an
 For name cleanup alone, choose **Strip adducts only — export raw data**. Upload only the peak-area CSV/TSV/TXT file, click **Review inputs**, then **Strip adducts** and download CSV or TSV from **Results & downloads**. This uses the existing feature-name cleanup (including trailing annotations after the last closing parenthesis and cholesterol water-loss labels). Repeated cleaned names receive `_1`, `_2`, etc.; signals are never combined. Every sample occurrence, QC, blank, standard, Sample Type/batch annotation and measurement string is retained, including zeros, negatives and missing-value labels. Exports retain the input orientation and ordering; only feature names and file quoting change. Metadata, peak-picking notes, filtering, imputation, normalization and PCA are not used. If headers do not identify the orientation, select it explicitly.
 
 Upload processing data and metadata independently of the first two tabs. Choose metabolomics or lipidomics, review duplicate/sample mappings, then run processing or load prepared data. In **Input review**, **Include blanks in downstream analysis** defaults to unchecked. Checking it includes blanks alongside study samples in detection filtering, imputation, normalization, PCA and exported analysis tables, while preserving their Blank sample role. With prepared data, only the selected adjustments apply. Changing this choice requires rerunning processing or reloading prepared data; the input review is retained. The integrated workflow retains all four normalizations (including PQN), the PCA 5% component-selection rule, PCA controls, comparisons and pathway annotations.
+
+In PCA, open **Palette chooser** after **Tables** to edit the groups for Scores or Loadings. Scores start with Coho salmon and Loadings with Dark 2. Choose Dark 2, one of five ggsci palettes, or a fishualize palette by common or scientific name. You can also enter a hex color beside a group. Sample colors also appear in Pairs and Biplot. Biplot arrows use the Loadings colors when both views use the same categorical pathway field.
 
 Downloads include CSV/TSV matrices, PDFs, PCA models, ZIP bundles, HTML reports and portable report sources. Plot downloads preserve screen canvas dimensions, axis layout, display settings and zoom. Scores, loadings, biplot and the full pairs grid share the same plotting area and use the latest measured size across those tabs after resizing. Hidden tabs retain their measurements; plots not yet viewed use the corresponding container size when available. Long legends continue separately without reducing the plotting area.
 

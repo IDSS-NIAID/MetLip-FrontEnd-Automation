@@ -181,7 +181,7 @@ report_pca_snapshot <- function(result) {
     x[seq_len(min(20L, nrow(x))), utils::head(columns, 9L), drop = FALSE]
   }
   list(available = TRUE, variance_label = pca_variance_label(fit), settings = report_setting_values(fit$settings),
-    plot_settings = if (length(result$pca_view)) report_setting_values(result$pca_view) else
+    plot_settings = if (length(result$pca_view)) report_setting_values(pca_view_settings(result$pca_view)) else
       data.frame(Setting = character(), Value = character()),
     plot_errors = result$pca_plot_errors, zoom = result$pca_snapshot$zoom,
     variance = report_plain_table(pca_variance_table(fit)),

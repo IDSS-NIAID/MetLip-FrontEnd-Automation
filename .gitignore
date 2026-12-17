@@ -8,3 +8,4 @@ rsconnect/
 
 *.csv
 !deploy/connect/DEPENDENCIES.csv
+!inst/processing/fish_palette_names.csv

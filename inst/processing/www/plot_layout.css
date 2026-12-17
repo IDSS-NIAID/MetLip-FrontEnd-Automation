@@ -4,7 +4,7 @@
 .metlip-processing .metlip-figure-main {flex:1 1 0; min-width:0; width:100%;}
 .metlip-processing .metlip-legend-slot {flex:0 0 300px; width:300px; min-width:0;}
 .metlip-processing .metlip-legend-slot:empty {display:none;}
-/* Scores and loadings share the same plot width even without a legend. */
+/* Scores, loadings, biplot and pairs retain the same width without a legend. */
 .metlip-processing .pca-matched-figure .metlip-legend-slot:empty {display:block;}
 .metlip-processing .metlip-legend-panel {overflow:auto; max-height:var(--plot-height,850px); background:white; border:1px solid #dce5ec; border-radius:6px; padding:6px;}
 .metlip-processing .metlip-legend-panel:focus {outline:2px solid #176d80; outline-offset:2px;}
