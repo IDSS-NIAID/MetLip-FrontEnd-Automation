@@ -118,7 +118,7 @@ test_that("long legends continue without reducing the analytical canvas", {
     ggplot2::ggplot_build(p)$data)
 })
 
-plot_export_fixture <- function(data_type = "lipidomics") {
+plot_export_fixture <- function() {
   ids <- c(paste0("S", 1:18), paste0("QC_", 1:3))
   values <- outer(1:12, seq_along(ids), function(feature, sample)
     1e5 + 1e4 * sin(sample * feature) + 1e4 * cos(sample + 2 * feature))
@@ -128,7 +128,7 @@ plot_export_fixture <- function(data_type = "lipidomics") {
   utils::write.csv(peak, file.path(directory, "peak.csv"), row.names = FALSE)
   utils::write.csv(data.frame(Acquired_Sample_ID = ids[1:18], Group = rep(c("Control", "Treatment"), 9)),
     file.path(directory, "meta.csv"), row.names = FALSE)
-  settings <- default_settings(); settings$orientation <- "lipids_in_rows"; settings$data_type <- data_type
+  settings <- default_settings(); settings$orientation <- "lipids_in_rows"
   processed <- process_data(inspect_inputs(file.path(directory, "peak.csv"), file.path(directory, "meta.csv"), settings))
   list(processed = processed, selected = candidate_result(run_comparison(processed), "tsn", "none", "pareto", "QC reviewed."))
 }
@@ -144,8 +144,6 @@ test_that("all PCA and comparison views reach PDF archives and the portable repo
       biplot_feature_color = "", biplot_feature_mode = "categorical")
     session$setInputs(loadings_brush_end = list(generation = zoom_generation$loadings,
       brush = list(xmin = -.2, xmax = .2, ymin = -.1, ymax = .1)))
-    session$setInputs(`scores_palette-edit` = list(field = "Group", group = "Control",
-      palette = "Dark 2", hex = "#4455AA"))
     captured$pca <- pca_snapshot()
     expect_setequal(names(captured$pca$plots), paste0("pca_", c("scores", "loadings", "biplot", "pairs", "scree")))
     expect_equal(captured$pca$zoom$loadings$xlim, c(-.2, .2))
@@ -168,8 +166,6 @@ test_that("all PCA and comparison views reach PDF archives and the portable repo
   report <- readRDS(file.path(directory, "report", "report_data.rds"))
   expect_true(all(c(names(captured$pca$plots), "comparison_left", "comparison_right") %in% report$plots$key))
   expect_equal(report$pca$zoom, captured$pca$zoom)
-  colors_setting <- function(settings) jsonlite::fromJSON(settings$Value[settings$Setting == "scores_colors"])
-  expect_identical(colors_setting(report$pca$plot_settings)$Control, "#4455AA")
   expect_equal(report$comparison_view$settings, captured$comparison$settings)
   for (key in report$plots$key) {
     i <- match(key, report$plots$key)
@@ -190,8 +186,6 @@ test_that("all PCA and comparison views reach PDF archives and the portable repo
   # PNG devices can differ slightly in text antialiasing; layout must agree.
   expect_lt(mean(abs(report_image - screen_image)), .02)
   write_pca_bundle(captured$pca$fit, file.path(directory, "pca"), snapshot = captured$pca, layouts = result$plot_layouts)
-  settings <- utils::read.csv(file.path(directory, "pca", "tables", "PCA_plot_settings.csv"))
-  expect_identical(colors_setting(settings)$Control, "#4455AA")
   write_results_bundle(result, file.path(directory, "full"))
   for (key in names(captured$pca$plots)) {
     kind <- sub("^pca_", "", key)
@@ -241,44 +235,4 @@ test_that("report figure helpers retain older snapshots without geometry", {
   expect_match(html, 'src="figures/scores.png"', fixed = TRUE)
   expect_match(html, 'src="figures/legend.png"', fixed = TRUE)
   expect_false(grepl("--legend-share", html, fixed = TRUE))
-})
-
-test_that("sample and feature palettes follow matching PCA legends in both assays", {
-  color_for <- function(plot, group, aesthetic = "colour") {
-    scale <- ggplot2::ggplot_build(plot)$plot$scales$get_scales(aesthetic)
-    unname(scale$map(group))
-  }
-  path <- tempfile(fileext = ".csv"); on.exit(unlink(path))
-  # F12 has no annotation. The two fields deliberately share a category name.
-  utils::write.csv(data.frame(ID = paste0("F", 1:11), Pathway = rep_len(c("A & B", "C"), 11),
-    Other = "A & B"), path, row.names = FALSE)
-  for (type in c("lipidomics", "metabolomics")) {
-    result <- plot_export_fixture(type)$selected
-    shiny::testServer(pca_server, args = list(current_result = function() result), {
-      session$setInputs(color = "Group", pairs = c("PC1", "PC2"), biplot_top_n = 12,
-        `pathways-file_0` = data.frame(name = "pathways.csv", datapath = path), `pathways-key` = "ID",
-        feature_color = "Pathway", biplot_feature_color = "Pathway")
-      expect_identical(names(scores_palette$colors()), c("Control", "Treatment"))
-      expect_identical(names(loadings_palette$colors()), c("A & B", "C"))
-      before <- fit()$scores
-      session$setInputs(`scores_palette-edit` = list(field = "Group", group = "Control",
-        palette = "Dark 2", hex = "#012345"),
-        `loadings_palette-edit` = list(field = "Pathway", group = "A & B", palette = "Dark 2", hex = "#ab34ef"))
-      for (kind in c("scores", "pairs", "biplot"))
-        expect_identical(color_for(make_plot(kind), "Control"), "#012345")
-      expect_identical(color_for(make_plot("loadings"), c("A & B", NA)), c("#AB34EF", "grey65"))
-      arrows <- make_plot("biplot")
-      expect_identical(color_for(arrows, "A & B", "pathway_colour"), "#AB34EF")
-      session$setInputs(biplot_feature_color = "Other")
-      expect_false(identical(color_for(make_plot("biplot"), "A & B", "pathway_colour"), "#AB34EF"))
-      session$setInputs(color = ".Imputed_fraction", color_mode = "auto")
-      expect_null(scores_palette$colors())
-      expect_false(ggplot2::ggplot_build(make_plot("scores"))$plot$scales$get_scales("colour")$is_discrete())
-      session$setInputs(color_mode = "categorical")
-      expect_true("0" %in% names(scores_palette$colors()))
-      session$setInputs(color = "Group")
-      expect_identical(scores_palette$colors()[["Control"]], "#012345")
-      expect_identical(fit()$scores, before)
-    })
-  }
 })

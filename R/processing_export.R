@@ -214,7 +214,7 @@ result_table_catalog <- function(result) {
     add("pca_settings", "PCA settings", "PCA", "PCA_settings.csv",
       "Settings and dimensions of the committed PCA fit.", settings_table(pca$settings))
     if (length(result$pca_view)) add("pca_plot_settings", "PCA display settings", "PCA", "selected_PCA_display_settings.csv",
-      "Selected axes, metadata color and shape mappings, and other PCA display options.", settings_table(pca_view_settings(result$pca_view)))
+      "Selected axes, metadata color and shape mappings, and other PCA display options.", settings_table(result$pca_view))
     if (!is.null(pca$qc_analysis_matrix)) add("qc_analysis_matrix", "Projected QC analysis matrix", "PCA", "QC_projected_analysis_matrix.csv",
       "Supplementary QCs transformed and scaled using the study-fitted parameters. Empty when QCs are excluded or included in the fit.",
       matrix_table(pca$qc_analysis_matrix))

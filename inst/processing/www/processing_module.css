@@ -96,36 +96,3 @@
   .metlip-processing .app-layout>.col-sm-3,
   .metlip-processing .app-layout>[role=main] {float:none;width:100%;}
 }
-
-.metlip-processing .pca-palette-groups {
-  max-height: 28rem;
-  overflow-y: auto;
-}
-.metlip-processing .pca-palette-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 1.5rem 10rem;
-  align-items: center;
-  gap: .4rem .8rem;
-  padding: .4rem .2rem;
-  margin: 0;
-  font-weight: normal;
-}
-.metlip-processing .pca-palette-name {
-  overflow-wrap: anywhere;
-}
-.metlip-processing .pca-palette-swatch {
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 1px solid rgba(0, 0, 0, .3);
-  border-radius: 2px;
-}
-.metlip-processing .pca-palette-hex {
-  font-family: monospace;
-}
-.metlip-processing .pca-palette-error:not(:empty) {
-  grid-column: 1 / -1;
-  color: #a02020;
-}
-.metlip-processing .pca-palette-error:empty {
-  display: none;
-}

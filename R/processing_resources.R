@@ -1,4 +1,4 @@
-METLIP_PROCESSING_VERSION <- "2.6.0"
+METLIP_PROCESSING_VERSION <- "2.5.1"
 
 # Installed resources are resolved when used, never while building/loading the
 # namespace. Export writers receive a caller-owned temporary directory.

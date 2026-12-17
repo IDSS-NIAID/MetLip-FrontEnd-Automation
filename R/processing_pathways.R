@@ -111,7 +111,7 @@ pathway_tables <- function(annotation, context = NULL) {
       Value = vapply(annotation$provenance, as.character, character(1)), stringsAsFactors = FALSE))
 }
 
-pathway_spec <- function(annotation, field, mode = "categorical", colors = NULL) {
+pathway_spec <- function(annotation, field, mode = "categorical") {
   if (is.null(annotation) || identical(field, "")) return(NULL)
   # The synthetic ID header cannot collide with validated nonempty upload headers.
   metadata <- data.frame(annotation$audit$Lipid, annotation$annotations, check.names = FALSE)
@@ -120,7 +120,7 @@ pathway_spec <- function(annotation, field, mode = "categorical", colors = NULL)
   spec$field <- field
   if (spec$mode == "categorical") {
     lev <- levels(spec$values)
-    spec$palette <- colors %||% pca_palette_colors("Dark 2", lev)
+    spec$palette <- stats::setNames(grDevices::hcl.colors(max(1L, length(lev)), "Dark 3")[seq_along(lev)], lev)
   }
   spec
 }
@@ -146,9 +146,9 @@ pathway_legend_theme <- function(spec) {
     legend.key.height = grid::unit(.36, "cm"), legend.key.width = grid::unit(.45, "cm"))
 }
 
-pathway_point_data <- function(table, annotation, color = "", mode = "categorical", shape = "", colors = NULL) {
+pathway_point_data <- function(table, annotation, color = "", mode = "categorical", shape = "") {
   at <- if (!is.null(annotation)) match(table$Lipid, annotation$audit$Lipid) else integer()
-  color_spec <- pathway_spec(annotation, color, mode, colors)
+  color_spec <- pathway_spec(annotation, color, mode)
   shape_spec <- pathway_spec(annotation, shape, "categorical")
   if (!is.null(color_spec)) table$.pathway_color <- color_spec$values[at]
   if (!is.null(shape_spec)) {

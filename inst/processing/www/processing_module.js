@@ -53,29 +53,6 @@
       if (panel) { panel.open = true; panel.scrollIntoView({block: "start"}); }
     });
   });
-  document.addEventListener("click", function (event) {
-    var button = event.target.closest(".pca-palette-restore");
-    if (!button) return;
-    var editor = button.closest("[data-palette-event]");
-    Shiny.setInputValue(editor.dataset.paletteEvent, {
-      field: editor.dataset.paletteField, palette: editor.querySelector("select").value, restore: true
-    }, {priority: "event"});
-  });
-  document.addEventListener("input", function (event) {
-    var input = event.target;
-    if (!input.matches(".pca-palette-hex")) return;
-    var row = input.closest(".pca-palette-row");
-    var editor = row.closest(".pca-palette-groups").dataset;
-    var hex = input.value.trim();
-    var valid = /^#[a-fA-F0-9]{6}$/.test(hex);
-    input.setAttribute("aria-invalid", String(!valid));
-    row.querySelector(".pca-palette-error").textContent = valid ? "" : "Enter a hex color such as #1B9E77.";
-    if (!valid) return;
-    row.querySelector(".pca-palette-swatch").style.backgroundColor = hex;
-    Shiny.setInputValue(editor.editEvent, {
-      field: editor.field, palette: editor.palette, group: input.dataset.group, hex: hex
-    }, {priority: "event"});
-  });
   document.addEventListener("change", function (event) {
     var target = event.target, root = rootFor(target);
     if (!root) return;
