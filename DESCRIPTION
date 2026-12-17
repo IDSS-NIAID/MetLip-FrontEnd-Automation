@@ -13,9 +13,7 @@ Remotes:
 Imports:
   dplyr,
   DT,
-  fishualize,
   ggplot2,
-  ggsci (>= 5.2.0),
   grDevices,
   grid,
   gtable,
@@ -40,7 +38,6 @@ Imports:
   tibble,
   tools,
   utils,
-  withr,
   writexl,
   zip
 URL: https://github.com/IDSS-NIAID/MetLip-FrontEnd-Automation
