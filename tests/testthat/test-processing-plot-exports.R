@@ -145,7 +145,7 @@ test_that("all PCA and comparison views reach PDF archives and the portable repo
     session$setInputs(loadings_brush_end = list(generation = zoom_generation$loadings,
       brush = list(xmin = -.2, xmax = .2, ymin = -.1, ymax = .1)))
     session$setInputs(`scores_palette-edit` = list(field = "Group", group = "Control",
-      palette = "fishualize / Oncorhynchus kisutch", hex = "#4455AA"))
+      palette = "Dark 2", hex = "#4455AA"))
     captured$pca <- pca_snapshot()
     expect_setequal(names(captured$pca$plots), paste0("pca_", c("scores", "loadings", "biplot", "pairs", "scree")))
     expect_equal(captured$pca$zoom$loadings$xlim, c(-.2, .2))
@@ -258,15 +258,18 @@ test_that("sample and feature palettes follow matching PCA legends in both assay
       session$setInputs(color = "Group", pairs = c("PC1", "PC2"), biplot_top_n = 12,
         `pathways-file_0` = data.frame(name = "pathways.csv", datapath = path), `pathways-key` = "ID",
         feature_color = "Pathway", biplot_feature_color = "Pathway")
-      expect_identical(unname(scores_palette$colors()),
+      expect_identical(scores_palette$selected(), "Dark 2")
+      expect_identical(unname(scores_palette$colors()), grDevices::palette.colors(2L, "Dark 2"))
+      expect_identical(loadings_palette$selected(), "fishualize / Oncorhynchus kisutch")
+      expect_identical(unname(loadings_palette$colors()),
         toupper(substr(fishualize::fish(2, option = "Oncorhynchus_kisutch"), 1, 7)))
-      expect_identical(loadings_palette$selected(), "Dark 2")
       expect_identical(names(scores_palette$colors()), c("Control", "Treatment"))
       expect_identical(names(loadings_palette$colors()), c("A & B", "C"))
       before <- fit()$scores
       session$setInputs(`scores_palette-edit` = list(field = "Group", group = "Control",
-        palette = "fishualize / Oncorhynchus kisutch", hex = "#012345"),
-        `loadings_palette-edit` = list(field = "Pathway", group = "A & B", palette = "Dark 2", hex = "#ab34ef"))
+        palette = "Dark 2", hex = "#012345"),
+        `loadings_palette-edit` = list(field = "Pathway", group = "A & B",
+          palette = "fishualize / Oncorhynchus kisutch", hex = "#ab34ef"))
       for (kind in c("scores", "pairs", "biplot"))
         expect_identical(color_for(make_plot(kind), "Control"), "#012345")
       expect_identical(color_for(make_plot("loadings"), c("A & B", NA)), c("#AB34EF", "grey65"))

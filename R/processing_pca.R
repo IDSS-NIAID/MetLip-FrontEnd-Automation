@@ -1062,11 +1062,11 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
       biplot_feature_mode = if (is.null(input$biplot_feature_mode)) "categorical" else input$biplot_feature_mode))
     scores_palette <- pca_palette_server("scores_palette", shiny::reactive(view()$color),
       shiny::reactive(metadata_color_spec(fit()$metadata, view()$color, view()$mode)),
-      "Choose a field under Color scores by metadata.", field_label = pca_metadata_label,
-      default_palette = "fishualize / Oncorhynchus kisutch")
+      "Choose a field under Color scores by metadata.", field_label = pca_metadata_label)
     loadings_palette <- pca_palette_server("loadings_palette", shiny::reactive(view()$feature_color),
       shiny::reactive(pathway_spec(pathways$annotation(), view()$feature_color, view()$feature_mode)),
-      "In Loadings, choose a field under Color loadings by pathway. Upload pathway annotations to enable that selector.")
+      "In Loadings, choose a field under Color loadings by pathway. Upload pathway annotations to enable that selector.",
+      default_palette = "fishualize / Oncorhynchus kisutch")
     export_view <- shiny::reactive(c(view(), biplot_view(), list(
       scores_palette = scores_palette$selected(), scores_colors = scores_palette$colors(),
       loadings_palette = loadings_palette$selected(), loadings_colors = loadings_palette$colors())))

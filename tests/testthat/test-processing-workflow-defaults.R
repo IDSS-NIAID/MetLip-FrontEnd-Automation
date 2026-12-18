@@ -1,3 +1,15 @@
+test_that("both comparison scaling menus list Z-scaling first and select it by default", {
+  ui <- htmltools::tagQuery(comparison_ui("compare"))
+  choices <- c("Z-scaling (unit variance)" = "unit", "Pareto" = "pareto",
+    "Center only" = "none", "None — no centering or scaling" = "as_is")
+  for (id in c("compare-left_scale", "compare-right_scale")) {
+    actual <- ui$find(paste0("#", id))$selectedTags()
+    expected <- shiny::selectInput(id, NULL, choices, selected = "unit")
+    expect_identical(as.character(actual),
+      as.character(htmltools::tagQuery(expected)$find("select")$selectedTags()))
+  }
+})
+
 test_that("data-type defaults require confirmation and commit the matching PCA workflow", {
   ids <- c(paste0("S", 1:9), paste0("QC_", 1:3))
   values <- outer(1:16, seq_along(ids), function(feature, sample)
