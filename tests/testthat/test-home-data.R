@@ -115,6 +115,23 @@ test_that("window totals count each request once and exclude legacy acquired", {
   expect_equal(fy26$requests, 1L)
 })
 
+test_that("a request with many method entries is parsed correctly", {
+  entries <- paste(sprintf('{"Method":"M%d","SampleCount":1}', 1:300), collapse = ",")
+  json <- sprintf(
+    '[{"RequestId":"big-1","Status":"Complete","SubStatus":"Billed","ApprovedDate":"2025-01-01T00:00:00","SubmittedSampleCount":300,"MethodCounts":[%s]},
+      {"RequestId":"none-1","Status":"Submitted","SubmittedSampleCount":5}]',
+    entries
+  )
+  parsed <- parse_tas_requests(json)
+
+  expect_equal(nrow(parsed$requests), 2L)
+  expect_equal(nrow(parsed$methods), 300L)
+  expect_equal(parsed$requests$method_entries, c(300L, 0L))
+  expect_equal(parsed$requests$method_total, c(300, 0))
+  expect_equal(parsed$requests$acquired_samples, c(300, 0))
+  expect_equal(unique(parsed$methods$request_id), "big-1")
+})
+
 test_that("a web page is refused as a TAS token", {
   expect_error(check_tas_token("<!DOCTYPE html><html></html>"), "web page")
   expect_error(check_tas_token("  <html>"), "web page")

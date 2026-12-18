@@ -67,35 +67,40 @@ empty_requests <- function() {
   )
 }
 
+# Plain values only: building one small table per request (and per method
+# entry) is slow when older requests list hundreds of entries. The tables are
+# built once, for all requests, in parse_tas_requests().
 parse_tas_record <- function(record) {
   request_id <- as.character(tas_field(record, "RequestId", NA_character_))
 
-  entries <- lapply(record$MethodCounts, function(m) {
-    tibble::tibble(
+  entries <- record$MethodCounts
+  method <- vapply(entries, function(m) as.character(tas_field(m, "Method", NA_character_)),
+                   character(1))
+  sample_count <- vapply(entries, function(m) as.numeric(tas_field(m, "SampleCount", NA_real_)),
+                         numeric(1))
+
+  list(
+    request = list(
       request_id = request_id,
-      method = as.character(tas_field(m, "Method", NA_character_)),
-      sample_count = as.numeric(tas_field(m, "SampleCount", NA_real_))
+      internal_request_id = as.numeric(tas_field(record, "InternalRequestId", NA_real_)),
+      status = as.character(tas_field(record, "Status", NA_character_)),
+      status_id = as.numeric(tas_field(record, "StatusId", NA_real_)),
+      sub_status = as.character(tas_field(record, "SubStatus", NA_character_)),
+      approved_date = as.character(tas_field(record, "ApprovedDate", NA_character_)),
+      requester = as.character(tas_field(record, "Requester", NA_character_)),
+      org_path = as.character(tas_field(record, "RequesterOrgPath", NA_character_)),
+      # TAS spells this field "ReqesterIC"; accept the corrected spelling too.
+      ic = as.character(tas_field(record, c("ReqesterIC", "RequesterIC"), NA_character_)),
+      submitted_samples = as.numeric(tas_field(record, "SubmittedSampleCount", NA_real_)),
+      method_entries = length(sample_count),
+      method_total = sum(sample_count, na.rm = TRUE)
+    ),
+    methods = list(
+      request_id = rep(request_id, length(method)),
+      method = method,
+      sample_count = sample_count
     )
-  })
-  methods <- if (length(entries)) dplyr::bind_rows(entries) else empty_methods()
-
-  request <- tibble::tibble(
-    request_id = request_id,
-    internal_request_id = as.numeric(tas_field(record, "InternalRequestId", NA_real_)),
-    status = as.character(tas_field(record, "Status", NA_character_)),
-    status_id = as.numeric(tas_field(record, "StatusId", NA_real_)),
-    sub_status = as.character(tas_field(record, "SubStatus", NA_character_)),
-    approved_date = parse_tas_datetime(tas_field(record, "ApprovedDate", NA_character_)),
-    requester = as.character(tas_field(record, "Requester", NA_character_)),
-    org_path = as.character(tas_field(record, "RequesterOrgPath", NA_character_)),
-    # TAS spells this field "ReqesterIC"; accept the corrected spelling too.
-    ic = as.character(tas_field(record, c("ReqesterIC", "RequesterIC"), NA_character_)),
-    submitted_samples = as.numeric(tas_field(record, "SubmittedSampleCount", NA_real_)),
-    method_entries = nrow(methods),
-    method_total = sum(methods$sample_count, na.rm = TRUE)
   )
-
-  list(request = request, methods = methods)
 }
 
 #' Parse the ExportPcsApiCaller response
@@ -124,8 +129,31 @@ parse_tas_requests <- function(x, method_data_start = HOME_METHOD_DATA_START) {
   }
 
   parsed <- lapply(records, parse_tas_record)
-  requests <- dplyr::bind_rows(lapply(parsed, `[[`, "request"))
-  methods <- dplyr::bind_rows(lapply(parsed, `[[`, "methods"))
+  field <- function(name, type) {
+    vapply(parsed, function(p) p$request[[name]], type, USE.NAMES = FALSE)
+  }
+  requests <- tibble::tibble(
+    request_id = field("request_id", character(1)),
+    internal_request_id = field("internal_request_id", numeric(1)),
+    status = field("status", character(1)),
+    status_id = field("status_id", numeric(1)),
+    sub_status = field("sub_status", character(1)),
+    approved_date = parse_tas_datetime(field("approved_date", character(1))),
+    requester = field("requester", character(1)),
+    org_path = field("org_path", character(1)),
+    ic = field("ic", character(1)),
+    submitted_samples = field("submitted_samples", numeric(1)),
+    method_entries = field("method_entries", integer(1)),
+    method_total = field("method_total", numeric(1))
+  )
+  collect <- function(name, convert) {
+    convert(unlist(lapply(parsed, function(p) p$methods[[name]]), use.names = FALSE))
+  }
+  methods <- tibble::tibble(
+    request_id = collect("request_id", as.character),
+    method = collect("method", as.character),
+    sample_count = collect("sample_count", as.numeric)
+  )
 
   requests$approved_day <- as.Date(requests$approved_date)
   requests$fiscal_year <- tas_fiscal_year(requests$approved_day)

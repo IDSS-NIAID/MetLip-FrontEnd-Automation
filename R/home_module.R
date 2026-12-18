@@ -111,7 +111,7 @@ home_ui <- function(id) {
           panel_head("github_heading", "Repository activity", "download_github"),
           shiny::p(class = "home-description",
             paste0("Commits to ", HOME_GITHUB_OWNER, "/", HOME_GITHUB_REPO, " over the past year.")),
-          shiny::actionButton(ns("github_reload"), "Reload from GitHub", icon = shiny::icon("sync")),
+          shiny::actionButton(ns("github_reload"), "Update from GitHub", icon = shiny::icon("sync")),
           shiny::uiOutput(ns("github_notice")),
           plotly::plotlyOutput(ns("github_plot"), height = "380px")),
 
@@ -301,9 +301,11 @@ home_server <- function(id, tas_client = home_tas_client(), source = home_data_s
     commits <- shiny::reactiveVal(NULL)
     github_error <- shiny::reactiveVal(NULL)
     github_ready <- shiny::reactiveVal(FALSE)
+    github_waiting <- shiny::reactiveVal(FALSE)
     session$onFlushed(function() github_ready(TRUE), once = TRUE)
 
     load_commits <- function(force) {
+      github_waiting(FALSE)
       result <- shiny::withProgress(message = "Loading GitHub activity", value = 0.3, {
         tryCatch(home_github_commits(force = force), error = function(e) e)
       })
@@ -314,9 +316,12 @@ home_server <- function(id, tas_client = home_tas_client(), source = home_data_s
         commits(result)
       }
     }
+    # With commits already saved, only new ones are downloaded, which is quick,
+    # so they load by themselves. The very first load downloads a year of
+    # commits (about 15 seconds) and waits for the button instead.
     shiny::observeEvent(github_ready(), {
       shiny::req(github_ready())
-      load_commits(FALSE)
+      if (home_github_has_cache()) load_commits(FALSE) else github_waiting(TRUE)
     })
     shiny::observeEvent(input$github_reload, load_commits(TRUE))
 
@@ -336,8 +341,14 @@ home_server <- function(id, tas_client = home_tas_client(), source = home_data_s
 
     output$github_plot <- plotly::renderPlotly({
       cm <- commits()
-      shiny::validate(shiny::need(!is.null(cm) && nrow(cm) > 0,
-        if (is.null(github_error())) "Loading GitHub activity..." else "No GitHub activity to show."))
+      message <- if (!is.null(github_error())) {
+        "No GitHub activity to show."
+      } else if (github_waiting()) {
+        "GitHub activity has not been loaded yet. Click \"Update from GitHub\" (the first load takes about 15 seconds)."
+      } else {
+        "Loading GitHub activity..."
+      }
+      shiny::validate(shiny::need(!is.null(cm) && nrow(cm) > 0, message))
       github_fig()
     })
 
