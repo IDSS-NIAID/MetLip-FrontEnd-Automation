@@ -175,15 +175,22 @@ find_request <- function(requests, request_id) {
 #' @return A one-row tibble.
 #' @noRd
 summarise_window <- function(requests, from, to) {
-  requests <- requests[!duplicated(requests$request_id), , drop = FALSE]
-  in_window <- !is.na(requests$approved_day) &
-    requests$approved_day >= as.Date(from) &
-    requests$approved_day <= as.Date(to)
-  w <- requests[in_window, , drop = FALSE]
+  w <- requests_in_window(requests, from, to)
   tibble::tibble(
     requests = nrow(w),
     submitted_samples = sum(w$submitted_samples, na.rm = TRUE),
     acquired_samples = sum(w$acquired_samples, na.rm = TRUE),
-    legacy_requests = sum(w$is_legacy)
+    legacy_requests = sum(w$is_legacy),
+    complete_requests = sum(w$status %in% "Complete")
   )
+}
+
+#' Requests approved within a window, one row per request
+#' @noRd
+requests_in_window <- function(requests, from, to) {
+  requests <- requests[!duplicated(requests$request_id), , drop = FALSE]
+  in_window <- !is.na(requests$approved_day) &
+    requests$approved_day >= as.Date(from) &
+    requests$approved_day <= as.Date(to)
+  requests[in_window, , drop = FALSE]
 }

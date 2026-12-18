@@ -105,6 +105,7 @@ test_that("window totals count each request once and exclude legacy acquired", {
   expect_equal(all_time$submitted_samples, 345)
   expect_equal(all_time$acquired_samples, 60)
   expect_equal(all_time$legacy_requests, 1L)
+  expect_equal(all_time$complete_requests, 1L)
 
   # Duplicated rows (e.g. a repeated fetch) must not double count.
   doubled <- rbind(requests, requests)
