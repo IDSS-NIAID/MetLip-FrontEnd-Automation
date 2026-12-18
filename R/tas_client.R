@@ -3,20 +3,25 @@
 #' @param api_key TAS API key.
 #' @param upn TAS user principal name.
 #' @param base_url TAS base URL.
+#' @param audience Audience claim for the identity JWT. Production is
+#'   `"NiaidTasProduction"`; the development server uses a different value.
 #'
 #' @return A TAS client.
 #' @export
 new_tas_client <- function(
   api_key = Sys.getenv("TAS_PCS_API_KEY"),
   upn = Sys.getenv("TAS_PCS_UPN"),
-  base_url = "https://rtb.nih.gov"
+  base_url = "https://rtb.nih.gov",
+  audience = "NiaidTasProduction"
 ) {
   client <- list(
     api_key = api_key,
     upn = upn,
+    audience = audience,
     token_url = paste0(base_url, "/api/GenerateApiToken"),
     download_url = paste0(base_url, "/api/Pcs/DownloadSubmittedSamples"),
     upload_url = paste0(base_url, "/api/Pcs/UploadAcquiredSamples"),
+    export_url = paste0(base_url, "/api/ExportPcsApiCaller"),
     cache = new.env(parent = emptyenv())
   )
   client$cache$api_token <- NULL
@@ -39,7 +44,7 @@ build_tas_identity_jwt <- function(client, now = Sys.time()) {
   timestamp <- as.integer(now)
   claim <- jose::jwt_claim(
     sub = client$upn,
-    aud = "NiaidTasProduction",
+    aud = client$audience %||% "NiaidTasProduction",
     exp = timestamp + 180L,
     nbf = timestamp - 3L
   )
@@ -145,6 +150,35 @@ tas_upload_acquired_samples <- function(
     ),
     body = payload
   )
+}
+
+#' Export all PCS requests from TAS
+#'
+#' Calls `ExportPcsApiCaller`, which takes no parameters and returns one JSON
+#' object per request. The HTTP method is still to be confirmed with the TAS
+#' team, so it can be chosen here.
+#'
+#' @param client A TAS client.
+#' @param method HTTP method, `"GET"` (default) or `"POST"`.
+#'
+#' @return An httr response.
+#' @export
+tas_export_pcs_api_caller <- function(client, method = c("GET", "POST")) {
+  method <- match.arg(method)
+  auth <- httr::add_headers(
+    Authorization = paste("Bearer", get_tas_token(client))
+  )
+  if (method == "GET") {
+    httr::GET(url = client$export_url, auth, httr::timeout(60))
+  } else {
+    httr::POST(
+      url = client$export_url,
+      auth,
+      httr::add_headers(`Content-Type` = "application/json"),
+      body = "{}",
+      httr::timeout(60)
+    )
+  }
 }
 
 #' Detect the submitted sample ID column

@@ -7,7 +7,8 @@
 new_tas_client(
   api_key = Sys.getenv("TAS_PCS_API_KEY"),
   upn = Sys.getenv("TAS_PCS_UPN"),
-  base_url = "https://rtb.nih.gov"
+  base_url = "https://rtb.nih.gov",
+  audience = "NiaidTasProduction"
 )
 }
 \arguments{
@@ -16,6 +17,9 @@ new_tas_client(
 \item{upn}{TAS user principal name.}
 
 \item{base_url}{TAS base URL.}
+
+\item{audience}{Audience claim for the identity JWT. Production is
+`"NiaidTasProduction"`; the development server uses a different value.}
 }
 \value{
 A TAS client.

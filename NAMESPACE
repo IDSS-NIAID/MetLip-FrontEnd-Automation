@@ -13,7 +13,9 @@ export(process_acquisition_ids)
 export(process_acquisition_ids_reduced)
 export(process_plate_data)
 export(tas_download_submitted_samples)
+export(tas_export_pcs_api_caller)
 export(tas_upload_acquired_samples)
+export(tsn_long)
 export(vectorize_input)
 importFrom(DT,
   DTOutput,
