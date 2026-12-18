@@ -25,6 +25,7 @@ Imports:
   jsonlite,
   lubridate,
   magrittr,
+  plotly,
   purrr,
   qcdrift,
   readxl,
