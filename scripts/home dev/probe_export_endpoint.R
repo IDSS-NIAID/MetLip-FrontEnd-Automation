@@ -94,6 +94,11 @@ cat("Missing ApprovedDate:", sum(is.na(r$approved_day)),
 
 cat("\nStatus by SubStatus:\n")
 print(table(r$status, r$sub_status, useNA = "ifany"))
+cat("\nStatus and StatusId pairs:\n")
+print(unique(r[order(r$status_id), c("status", "status_id")]))
+cat("\nRequests with no MethodCounts, by Status and legacy flag:\n")
+no_methods <- r$method_entries == 0
+print(table(status = r$status[no_methods], legacy = r$is_legacy[no_methods], useNA = "ifany"))
 cat("\nRequests by fiscal year:\n")
 print(table(r$fiscal_year, useNA = "ifany"))
 cat("\nTop requesting ICs:\n")
