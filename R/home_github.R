@@ -26,22 +26,16 @@ home_fetch_commits <- function(owner = HOME_GITHUB_OWNER, repo = HOME_GITHUB_REP
     .limit = Inf          # auto-paginate through all pages
   )
 
-  commits <- lapply(res, function(x) {
-    tibble::tibble(
-      sha     = x$sha,
-      author  = x$commit$author$name %||% NA_character_,
-      login   = x$author$login %||% NA_character_,
-      date    = as.POSIXct(x$commit$author$date, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
-      message = x$commit$message
-    )
-  })
-  if (!length(commits)) {
-    return(tibble::tibble(
-      sha = character(), author = character(), login = character(),
-      date = as.POSIXct(character(), tz = "UTC"), message = character()
-    ))
-  }
-  dplyr::bind_rows(commits)
+  # One table for all commits (a table per commit is slow for thousands).
+  field <- function(f) vapply(res, f, character(1), USE.NAMES = FALSE)
+  tibble::tibble(
+    sha     = field(function(x) x$sha),
+    author  = field(function(x) x$commit$author$name %||% NA_character_),
+    login   = field(function(x) x$author$login %||% NA_character_),
+    date    = as.POSIXct(field(function(x) x$commit$author$date %||% NA_character_),
+                         format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+    message = field(function(x) x$commit$message %||% NA_character_)
+  )
 }
 
 #' Can GitHub be reached right now? Gives up after a few seconds, so an
@@ -55,15 +49,71 @@ home_github_reachable <- function(timeout = 4) {
   !is.null(response)
 }
 
+#' Where the commits are saved between sessions
+#'
+#' Saving them means that, after the first load, only commits newer than the
+#' saved ones are downloaded.
+#' @noRd
+home_github_cache_file <- function() {
+  file.path(
+    tools::R_user_dir("MetLipAutomation", which = "cache"),
+    paste0("github_commits_", HOME_GITHUB_OWNER, "_", HOME_GITHUB_REPO, ".rds")
+  )
+}
+
+# Saved commits, or NULL when there are none (or the file cannot be read).
+home_read_commit_cache <- function() {
+  file <- home_github_cache_file()
+  if (!file.exists(file)) return(NULL)
+  tryCatch({
+    saved <- readRDS(file)
+    if (is.data.frame(saved) && all(c("sha", "date") %in% names(saved))) saved else NULL
+  }, error = function(e) NULL)
+}
+
+# Saving is optional: a folder that cannot be written to is simply skipped.
+home_write_commit_cache <- function(data) {
+  file <- home_github_cache_file()
+  tryCatch({
+    dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
+    saveRDS(data, file)
+  }, error = function(e) NULL, warning = function(w) NULL)
+  invisible(NULL)
+}
+
+#' Are commits already available without a full download?
+#' @noRd
+home_github_has_cache <- function() {
+  !is.null(home_cache$commits) || !is.null(home_read_commit_cache())
+}
+
+#' Add commits newer than the saved ones, or download a full year the first time
+#'
+#' @param saved Previously saved commits, or `NULL`.
+#' @param keep_since Commits older than this are dropped.
+#' @noRd
+home_update_commits <- function(saved, keep_since = Sys.time() - 365 * 86400) {
+  if (is.null(saved) || !nrow(saved)) {
+    data <- home_fetch_commits()
+  } else {
+    newer <- home_fetch_commits(since = max(saved$date, na.rm = TRUE))
+    data <- dplyr::bind_rows(newer, saved)
+    data <- data[!duplicated(data$sha), , drop = FALSE]
+  }
+  data <- data[!is.na(data$date) & data$date >= keep_since, , drop = FALSE]
+  data[order(data$date, decreasing = TRUE), , drop = FALSE]
+}
+
 #' Commits for the past year
 #'
-#' Cached for an hour. When GitHub cannot be reached, the failure is remembered
-#' for `retry_after` seconds so that new sessions fail at once instead of
-#' waiting again.
+#' Kept in memory for an hour. When GitHub cannot be reached, the failure is
+#' remembered for `retry_after` seconds so that new sessions fail at once
+#' instead of waiting again. Saved commits make every load after the first one
+#' quick, because only new commits are downloaded.
 #'
 #' @param force Try GitHub again even if the cache is fresh or a recent attempt failed.
 #' @noRd
-home_github_commits <- function(force = FALSE, max_age = 3600, retry_after = 600, ...) {
+home_github_commits <- function(force = FALSE, max_age = 3600, retry_after = 600) {
   seconds_since <- function(time) as.numeric(difftime(Sys.time(), time, units = "secs"))
 
   cached <- home_cache$commits
@@ -74,7 +124,7 @@ home_github_commits <- function(force = FALSE, max_age = 3600, retry_after = 600
   failed_at <- home_cache$failed_at
   if (!force && !is.null(failed_at) && seconds_since(failed_at) < retry_after) {
     stop("GitHub could not be reached a few minutes ago, so it was not tried again. ",
-         "Click \"Reload from GitHub\" to try now.", call. = FALSE)
+         "Click \"Update from GitHub\" to try now.", call. = FALSE)
   }
 
   if (!home_github_reachable()) {
@@ -84,13 +134,14 @@ home_github_commits <- function(force = FALSE, max_age = 3600, retry_after = 600
   }
 
   data <- tryCatch(
-    home_fetch_commits(...),
+    home_update_commits(home_read_commit_cache()),
     error = function(e) {
       home_cache$failed_at <- Sys.time()
       stop(e)
     }
   )
   home_cache$failed_at <- NULL
+  home_write_commit_cache(data)
   home_cache$commits <- list(time = Sys.time(), data = data)
   data
 }

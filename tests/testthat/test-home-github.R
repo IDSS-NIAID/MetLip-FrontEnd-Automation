@@ -44,3 +44,50 @@ test_that("a recent GitHub failure is remembered instead of retried", {
 
   expect_error(home_github_commits(), "not tried again")
 })
+
+test_that("new commits are added to saved ones without duplicates, newest first", {
+  saved <- commits_fixture()
+  newer <- tibble::tibble(
+    sha = c("d", "e"),  # "d" is already saved
+    author = "E F", login = "ef",
+    date = as.POSIXct(c("2026-01-21 09:00:00", "2026-01-22 09:00:00"), tz = "UTC"),
+    message = c("Fourth again", "Fifth")
+  )
+  testthat::local_mocked_bindings(home_fetch_commits = function(...) newer)
+
+  merged <- home_update_commits(saved, keep_since = as.POSIXct("2000-01-01", tz = "UTC"))
+  expect_equal(sort(merged$sha), c("a", "b", "c", "d", "e"))
+  expect_equal(merged$sha[1], "e")
+  expect_false(anyDuplicated(merged$sha) > 0)
+
+  # Commits older than the keep window are dropped.
+  recent <- home_update_commits(saved, keep_since = as.POSIXct("2026-01-19", tz = "UTC"))
+  expect_equal(sort(recent$sha), c("c", "d", "e"))
+})
+
+test_that("the first load downloads everything, and later loads only what is new", {
+  calls <- list()
+  testthat::local_mocked_bindings(home_fetch_commits = function(...) {
+    calls[[length(calls) + 1]] <<- list(...)
+    commits_fixture()
+  })
+  keep <- as.POSIXct("2000-01-01", tz = "UTC")
+
+  home_update_commits(NULL, keep_since = keep)
+  expect_length(calls[[1]], 0L)
+
+  home_update_commits(commits_fixture(), keep_since = keep)
+  expect_equal(calls[[2]]$since, max(commits_fixture()$date))
+})
+
+test_that("saved commits round-trip through the disk cache and bad files are ignored", {
+  file <- withr::local_tempfile(fileext = ".rds")
+  testthat::local_mocked_bindings(home_github_cache_file = function() file)
+
+  expect_null(home_read_commit_cache())
+  home_write_commit_cache(commits_fixture())
+  expect_equal(home_read_commit_cache(), commits_fixture())
+
+  writeLines("not an rds file", file)
+  expect_null(home_read_commit_cache())
+})
