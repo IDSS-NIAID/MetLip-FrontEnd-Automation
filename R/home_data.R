@@ -144,7 +144,7 @@ parse_tas_requests <- function(x, method_data_start = HOME_METHOD_DATA_START) {
 #' @param client A TAS client.
 #' @param method HTTP method passed to [tas_export_pcs_api_caller()].
 #' @noRd
-fetch_tas_requests <- function(client, method = "GET") {
+fetch_tas_requests <- function(client, method = "POST") {
   response <- tas_export_pcs_api_caller(client, method)
   text <- httr::content(response, "text", encoding = "UTF-8")
   if (response$status_code != 200) {
