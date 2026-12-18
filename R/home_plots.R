@@ -26,17 +26,51 @@ home_fy_choices <- function(requests) {
 # TRUE for missing or blank labels.
 home_blank <- function(x) is.na(x) | !nzchar(trimws(x))
 
-#' Active requests per Status, stacked by SubStatus
+# Default fishualize palette for the Home charts (the "Yellow boxfish").
+HOME_DEFAULT_PALETTE <- "Ostracion_cubicus"
+
+#' n colours from a fishualize palette, as plain #RRGGBB strings
+#' @noRd
+home_palette_colors <- function(palette = HOME_DEFAULT_PALETTE, n) {
+  if (n < 1L) return(character())
+  toupper(substr(fishualize::fish(n, option = palette), 1L, 7L))
+}
+
+#' Fishualize palettes for the selector, named like the processing tab's list
+#' (common name and scientific name).
+#' @noRd
+home_palette_choices <- function() {
+  catalog <- pca_palette_catalog()
+  fish <- catalog[catalog$source == "fishualize", , drop = FALSE]
+  stats::setNames(fish$palette, fish$label)
+}
+
+# Approved SubStatuses in workflow order, left to right in the Status chart.
+# This order is a best guess; edit it here if the real workflow differs.
+# SubStatuses not listed come after these, alphabetically; "Unspecified" is last.
+home_substatus_order <- c(
+  "Pending Project Activation or Method Dev", "Waiting for samples",
+  "Samples received", "Samples derivatized (optional)", "Ready to inject",
+  "Data acquired", "Statistical analysis", "Report to collaborator",
+  "Ready to Bill", "Billed"
+)
+
+#' Active requests per pipeline stage
 #'
-#' Hovering a bar lists every SubStatus for that Status. Statuses are ordered
-#' by `StatusId` (pipeline order). Complete requests are finished and have their
-#' own chart ([home_complete_plot()]); cancelled requests are left out.
+#' One bar per stage: each Status is a bar, except `split_status` (Approved),
+#' which is broken into one bar per SubStatus in workflow order. Bars are
+#' coloured by Status. Complete requests are finished and have their own chart
+#' ([home_complete_plot()]); cancelled requests are left out.
 #'
 #' @param requests The `requests` table from [parse_tas_requests()].
 #' @param exclude Statuses to leave out.
+#' @param split_status Status shown as one bar per SubStatus.
+#' @param palette A fishualize palette name.
 #' @return A plotly object, or `NULL` when there is nothing to plot.
 #' @noRd
-home_status_plot <- function(requests, exclude = c("Complete", "Cancelled")) {
+home_status_plot <- function(requests, exclude = c("Complete", "Cancelled"),
+                             split_status = "Approved",
+                             palette = HOME_DEFAULT_PALETTE) {
   r <- requests
   # Missing and blank labels both appear as one readable group.
   r$status[home_blank(r$status)] <- "Unknown"
@@ -44,28 +78,52 @@ home_status_plot <- function(requests, exclude = c("Complete", "Cancelled")) {
   r <- r[!(r$status %in% exclude), , drop = FALSE]
   if (!nrow(r)) return(NULL)
 
+  split_rows <- r$status %in% split_status
+  r$stage <- ifelse(split_rows, r$sub_status, r$status)
+
+  # Bar order: statuses before the split status, its SubStatuses, then the rest.
+  others <- unique(r$status[!split_rows])
+  other_ids <- vapply(others, function(s) {
+    ids <- r$status_id[r$status == s]
+    if (all(is.na(ids))) NA_real_ else min(ids, na.rm = TRUE)
+  }, numeric(1))
+  split_id <- suppressWarnings(min(r$status_id[split_rows], na.rm = TRUE))
+  is_before <- !is.na(other_ids) & other_ids < split_id
+  before <- others[is_before][order(other_ids[is_before])]
+  after <- others[!is_before][order(other_ids[!is_before], others[!is_before])]
+
+  split_sub <- unique(r$stage[split_rows])
+  rank <- match(split_sub, home_substatus_order)
+  rank[is.na(rank)] <- length(home_substatus_order) + 1L
+  rank[split_sub == "Unspecified"] <- length(home_substatus_order) + 2L
+  split_sub <- split_sub[order(rank, split_sub)]
+
+  stage_levels <- unique(c(before, split_sub, after))
+  status_levels <- unique(c(before, intersect(split_status, r$status), after))
+  status_colors <- stats::setNames(
+    home_palette_colors(palette, length(status_levels)), status_levels
+  )
+
   tab <- as.data.frame(
-    table(status = r$status, sub_status = r$sub_status),
+    table(stage = r$stage, status = r$status),
     stringsAsFactors = FALSE
   )
   tab <- tab[tab$Freq > 0, , drop = FALSE]
-
-  pipeline_order <- names(sort(tapply(r$status_id, r$status, min)))
-  tab$status <- factor(
-    tab$status,
-    levels = unique(c(pipeline_order, sort(unique(tab$status))))
-  )
+  tab$stage <- factor(tab$stage, levels = stage_levels)
 
   plotly::plot_ly(
-    tab, x = ~status, y = ~Freq, color = ~sub_status, type = "bar",
-    hovertemplate = "%{fullData.name}: %{y} request(s)<extra></extra>"
+    tab, x = ~stage, y = ~Freq, color = ~status, colors = status_colors,
+    type = "bar",
+    hovertemplate = "%{fullData.name}<br>%{x}: %{y} request(s)<extra></extra>"
   ) |>
     plotly::layout(
       barmode = "stack",
-      hovermode = "x unified",
-      xaxis = list(title = ""),
+      xaxis = list(
+        title = "", tickangle = -35, automargin = TRUE,
+        categoryorder = "array", categoryarray = stage_levels
+      ),
       yaxis = list(title = "Requests"),
-      legend = list(title = list(text = "SubStatus"))
+      legend = list(title = list(text = "Status"))
     ) |>
     plotly::config(displayModeBar = FALSE)
 }
@@ -76,9 +134,10 @@ home_status_plot <- function(requests, exclude = c("Complete", "Cancelled")) {
 #' finalized. The centre shows the total number of Complete requests.
 #'
 #' @param requests The `requests` table, already limited to the period to show.
+#' @param palette A fishualize palette name.
 #' @return A plotly object, or `NULL` when there are no Complete requests.
 #' @noRd
-home_complete_plot <- function(requests) {
+home_complete_plot <- function(requests, palette = HOME_DEFAULT_PALETTE) {
   r <- requests[requests$status %in% "Complete", , drop = FALSE]
   if (!nrow(r)) return(NULL)
   r$sub_status[home_blank(r$sub_status)] <- "Unspecified"
@@ -87,12 +146,7 @@ home_complete_plot <- function(requests) {
   tab <- data.frame(
     sub_status = names(counts), n = as.integer(counts), stringsAsFactors = FALSE
   )
-
-  # Billed and Ready to Bill keep fixed colours; any other SubStatus is grey-blue.
-  fixed <- c("Billed" = "#28644e", "Ready to Bill" = "#176d80")
-  colors <- unname(fixed[tab$sub_status])
-  other <- is.na(colors)
-  colors[other] <- rep_len(c("#8fa6b8", "#b8c7d3", "#6b7f92", "#d5dee6"), sum(other))
+  colors <- home_palette_colors(palette, nrow(tab))
 
   plotly::plot_ly(
     tab, labels = ~sub_status, values = ~n, type = "pie", hole = 0.55,
@@ -108,4 +162,81 @@ home_complete_plot <- function(requests) {
       legend = list(orientation = "h", y = -0.1)
     ) |>
     plotly::config(displayModeBar = FALSE)
+}
+
+home_measure_labels <- c(
+  requests = "Requests",
+  submitted_samples = "Submitted samples",
+  acquired_samples = "Total acquired samples"
+)
+
+#' Requests, submitted samples or acquired samples per IC
+#'
+#' Shows the `top_n` ICs; the rest are combined into one "Other" bar.
+#'
+#' @param requests The `requests` table, already limited to the period to show.
+#' @param measure `"requests"`, `"submitted_samples"` or `"acquired_samples"`.
+#'   Older requests have no acquired count and contribute 0 to that measure.
+#' @param top_n Number of ICs to show individually.
+#' @param palette A fishualize palette name.
+#' @return A plotly object, or `NULL` when there is nothing to plot.
+#' @noRd
+home_ic_plot <- function(requests,
+                         measure = c("requests", "submitted_samples", "acquired_samples"),
+                         top_n = 10L, palette = HOME_DEFAULT_PALETTE) {
+  measure <- match.arg(measure)
+  r <- requests
+  if (!nrow(r)) return(NULL)
+  r$ic[home_blank(r$ic)] <- "Unknown"
+
+  value <- switch(measure,
+    requests = rep(1, nrow(r)),
+    submitted_samples = r$submitted_samples,
+    acquired_samples = r$acquired_samples
+  )
+  value[is.na(value)] <- 0
+  totals <- sort(vapply(split(value, r$ic), sum, numeric(1)), decreasing = TRUE)
+  if (sum(totals) == 0) return(NULL)
+
+  if (length(totals) > top_n) {
+    rest <- totals[-seq_len(top_n)]
+    totals <- c(
+      totals[seq_len(top_n)],
+      stats::setNames(sum(rest), sprintf("Other (%d Institutes or Centers)", length(rest)))
+    )
+  }
+  tab <- data.frame(ic = names(totals), value = as.numeric(totals), stringsAsFactors = FALSE)
+  tab$ic <- factor(tab$ic, levels = rev(tab$ic))
+
+  plotly::plot_ly(
+    tab, x = ~value, y = ~ic, type = "bar", orientation = "h",
+    marker = list(color = home_palette_colors(palette, nrow(tab))),
+    hovertemplate = "%{y}: %{x:,.0f}<extra></extra>"
+  ) |>
+    plotly::layout(
+      xaxis = list(title = home_measure_labels[[measure]]),
+      yaxis = list(title = "")
+    ) |>
+    plotly::config(displayModeBar = FALSE)
+}
+
+#' Requests per requester for one IC
+#'
+#' @param requests The `requests` table, already limited to the period to show.
+#' @param ic IC name.
+#' @return A data frame, one row per requester, most requests first.
+#' @noRd
+home_requester_table <- function(requests, ic) {
+  r <- requests[requests$ic %in% ic, , drop = FALSE]
+  by_requester <- split(r, ifelse(home_blank(r$requester), "(unknown)", r$requester))
+  out <- data.frame(
+    Requester = names(by_requester),
+    Requests = vapply(by_requester, nrow, integer(1)),
+    `Submitted samples` = vapply(by_requester,
+      function(x) sum(x$submitted_samples, na.rm = TRUE), numeric(1)),
+    `Acquired samples` = vapply(by_requester,
+      function(x) sum(x$acquired_samples, na.rm = TRUE), numeric(1)),
+    check.names = FALSE, row.names = NULL, stringsAsFactors = FALSE
+  )
+  out[order(-out$Requests, -out[["Submitted samples"]], out$Requester), , drop = FALSE]
 }

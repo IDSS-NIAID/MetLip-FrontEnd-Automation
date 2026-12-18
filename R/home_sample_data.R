@@ -33,9 +33,14 @@ sample_tas_records <- function(today = Sys.Date()) {
       list("Pending Estimate Acceptance", 2, "")
     } else if (i %% 29L == 0L) {
       list("Cancelled", 7, "Waiting for samples")
-    } else if (age > 150 || (age > 90 && i %% 3L == 0L)) {
-      list("Complete", 6, "Billed")
+    } else if (i %% 37L == 0L) {
+      list("In Progress", 4, "Pending Project Activation or Method Dev")
+    } else if (age > 90 && i %% 11L == 0L) {
+      list("Approved", 3, "Pending Project Activation or Method Dev")
     } else if (age > 90) {
+      # Most finished requests are waiting for billing; a minority are billed.
+      list("Complete", 6, if (i %% 7L == 0L) "Billed" else "Ready to Bill")
+    } else if (age > 14 && i %% 6L == 0L) {
       list("Complete", 6, "Ready to Bill")
     } else if (age > 60) {
       list("Approved", 3, "Report to collaborator")
@@ -68,7 +73,7 @@ sample_tas_records <- function(today = Sys.Date()) {
       SubStatus = stage[[3]],
       ApprovedDate = if (awaiting_approval) NULL else
         paste0(format(approved, "%Y-%m-%d"), "T", sprintf("%02d:%02d:00", 8 + i %% 9, (i * 11L) %% 60)),
-      Requester = sprintf("Sample Requester %02d", i %% 17L + 1L),
+      Requester = sprintf("Sample %s Requester %d", ics[i %% length(ics) + 1L], (i %/% 8L) %% 4L + 1L),
       RequesterOrgPath = orgs[i %% length(orgs) + 1L],
       ReqesterIC = ics[i %% length(ics) + 1L],
       SubmittedSampleCount = submitted,
