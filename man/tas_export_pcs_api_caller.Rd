@@ -4,18 +4,18 @@
 \alias{tas_export_pcs_api_caller}
 \title{Export all PCS requests from TAS}
 \usage{
-tas_export_pcs_api_caller(client, method = c("GET", "POST"))
+tas_export_pcs_api_caller(client, method = c("POST", "GET"))
 }
 \arguments{
 \item{client}{A TAS client.}
 
-\item{method}{HTTP method, `"GET"` (default) or `"POST"`.}
+\item{method}{HTTP method, `"POST"` (default) or `"GET"`.}
 }
 \value{
 An httr response.
 }
 \description{
 Calls `ExportPcsApiCaller`, which takes no parameters and returns one JSON
-object per request. The HTTP method is still to be confirmed with the TAS
-team, so it can be chosen here.
+object per request. On the TAS development server a POST with an empty JSON
+body returns the data; a GET is redirected to the NIH login page.
 }
