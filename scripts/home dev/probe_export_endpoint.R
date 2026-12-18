@@ -32,11 +32,15 @@ call_export <- function(method) {
   res
 }
 
-# GET first. Only try POST if the server says GET is not allowed (HTTP 405).
-res <- call_export("GET")
+# POST first (confirmed working on tas-future). Only try GET if the server says
+# POST is not allowed (HTTP 405).
+res <- call_export("POST")
 if (!is.null(res) && res$status_code == 405) {
-  cat("GET not allowed; trying POST.\n")
-  res <- call_export("POST")
+  cat("POST not allowed; trying GET.\n")
+  res <- call_export("GET")
+}
+if (!is.null(res) && res$status_code == 401) {
+  cat("HTTP 401: the token was rejected. Check that the key, UPN and audience are for this server.\n")
 }
 if (is.null(res) || res$status_code != 200) {
   stop("No successful response. See the messages above.", call. = FALSE)

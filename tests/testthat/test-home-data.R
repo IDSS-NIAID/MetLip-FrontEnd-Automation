@@ -114,6 +114,13 @@ test_that("window totals count each request once and exclude legacy acquired", {
   expect_equal(fy26$requests, 1L)
 })
 
+test_that("a web page is refused as a TAS token", {
+  expect_error(check_tas_token("<!DOCTYPE html><html></html>"), "web page")
+  expect_error(check_tas_token("  <html>"), "web page")
+  expect_error(check_tas_token(""), "web page")
+  expect_silent(check_tas_token("eyJhbGciOiJIUzI1NiJ9.payload.signature"))
+})
+
 test_that("the TAS client supports a custom audience and the export URL", {
   default <- new_tas_client(api_key = "k", upn = "u@example.org")
   expect_equal(default$audience, "NiaidTasProduction")

@@ -78,13 +78,24 @@ get_tas_token <- function(client, now = Sys.time()) {
     )
   }
 
-  client$cache$api_token <- trimws(httr::content(
-    response,
-    "text",
-    encoding = "UTF-8"
-  ))
+  token <- trimws(httr::content(response, "text", encoding = "UTF-8"))
+  check_tas_token(token)
+  client$cache$api_token <- token
   client$cache$expires_at <- timestamp + 180L
   client$cache$api_token
+}
+
+# TAS answers HTTP 200 with a web page (the NIH login redirect) when a request
+# is intercepted before reaching the API. Refuse to cache that as a token.
+check_tas_token <- function(token) {
+  if (!nzchar(token) || grepl("^\\s*<", token)) {
+    stop(
+      "TAS returned a web page instead of an API token. ",
+      "Check the network/VPN connection and the TAS settings.",
+      call. = FALSE
+    )
+  }
+  invisible(token)
 }
 
 #' Download submitted samples from TAS
@@ -155,15 +166,15 @@ tas_upload_acquired_samples <- function(
 #' Export all PCS requests from TAS
 #'
 #' Calls `ExportPcsApiCaller`, which takes no parameters and returns one JSON
-#' object per request. The HTTP method is still to be confirmed with the TAS
-#' team, so it can be chosen here.
+#' object per request. On the TAS development server a POST with an empty JSON
+#' body returns the data; a GET is redirected to the NIH login page.
 #'
 #' @param client A TAS client.
-#' @param method HTTP method, `"GET"` (default) or `"POST"`.
+#' @param method HTTP method, `"POST"` (default) or `"GET"`.
 #'
 #' @return An httr response.
 #' @export
-tas_export_pcs_api_caller <- function(client, method = c("GET", "POST")) {
+tas_export_pcs_api_caller <- function(client, method = c("POST", "GET")) {
   method <- match.arg(method)
   auth <- httr::add_headers(
     Authorization = paste("Bearer", get_tas_token(client))
