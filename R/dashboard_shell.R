@@ -1,7 +1,7 @@
 #' dashboard_shell
 #' Build the shared dashboard frame around the tab module UIs.
 #' @return A 'shinydashboard::dashboardPage()' used for a Shiny app
-#' 
+#'
 #' @importFrom shiny HTML tags
 dashboard_shell <- function() {
   tags$style(HTML("
@@ -31,7 +31,7 @@ dashboard_shell <- function() {
 
 #' dashboard_ui
 #' UI elements for the dashboard
-#' 
+#'
 #' @return Shiny UI element
 #' @importFrom shiny icon
 #' @importFrom shinydashboard dashboardBody dashboardHeader dashboardPage dashboardSidebar menuItem sidebarMenu tabItems
@@ -50,6 +50,7 @@ dashboard_ui <- function() {
   ),
   dashboardSidebar(
     sidebarMenu(
+      menuItem("Home", tabName = "home_tab", icon = icon("home")),
       menuItem("TAS Accelerator", tabName = "acquired_tab", icon = icon("cogs")),
       menuItem("Sequence Generator", tabName = "plate_tab", icon = icon("th")),
       menuItem("MetLip Processing", tabName = "processing_tab", icon = icon("chart-line"))
@@ -59,6 +60,7 @@ dashboard_ui <- function() {
     useShinyjs(),
     dashboard_shell(),
     tabItems(
+      home_ui("home"),
       tas_accelerator_ui("tas_accelerator"),
       sequence_generator_ui("sequence_generator"),
       shinydashboard::tabItem(tabName = "processing_tab",

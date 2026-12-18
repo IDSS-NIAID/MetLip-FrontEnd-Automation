@@ -1,6 +1,6 @@
 #' load_MetLip_FrontEnd.R
 #' Load the MetLip front end shiny dashboard
-#' 
+#'
 #' @importFrom shiny reactiveValues shinyApp
 #' @importFrom sortable enable_modules
 #' @export
@@ -18,6 +18,7 @@ load_MetLip_FrontEnd <- function()
       df_confirmed = NULL,
       submitted_id_col = NULL
     )
+    home_server("home")
     tas_accelerator_server("tas_accelerator", app_state)
     sequence_generator_server("sequence_generator", app_state)
     metlip_processing_server("metlip_processing")

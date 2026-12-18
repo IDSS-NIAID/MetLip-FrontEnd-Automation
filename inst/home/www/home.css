@@ -1,0 +1,46 @@
+/* Home tab. Matches the TAS Accelerator styling. */
+.home {
+  container-type: inline-size;
+  max-width: 1600px;
+  width: 100%;
+  min-width: 0;
+  padding: 24px 30px;
+  background: #f4f7fa;
+  color: #203248;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.home .home-header {margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #dce5ec;}
+.home .home-header h1 {font-size: 28px; font-weight: 650; margin: 0 0 8px; letter-spacing: -.5px;}
+.home .home-header p,
+.home .home-description {color: #56687c; line-height: 1.5;}
+.home .home-version {display: inline-block; padding: 3px 8px; border-radius: 4px; background: #e6eef3; color: #56687c; font-size: 12px;}
+.home .home-panel {min-width: 0; margin-bottom: 20px; padding: 22px; background: #fff; border: 1px solid #dce5ec; border-radius: 10px;}
+.home .home-panel h2 {font-size: 18px; font-weight: 650; margin: 0 0 10px; line-height: 1.4;}
+.home .home-description {margin: 0 0 18px;}
+.home .home-controls {display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 6px;}
+.home .home-controls .shiny-input-container {flex: 0 1 320px; min-width: 0; margin: 0;}
+.home .form-control {width: 100%; max-width: 100%; border-color: #c7d5df; border-radius: 6px; box-shadow: none;}
+.home .form-control:focus {border-color: #176d80; box-shadow: 0 0 0 2px rgba(23,109,128,.15);}
+.home .btn {min-height: 34px; padding: 6px 14px; border-radius: 6px; white-space: normal;}
+.home .btn-primary {background: #176d80; border-color: #176d80;}
+.home .btn-primary:hover,
+.home .btn-primary:focus {background: #125868; border-color: #125868;}
+.home .btn:focus-visible {outline: 2px solid #176d80; outline-offset: 3px;}
+.home .home-cards {display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;}
+.home .home-card {padding: 18px; background: #edf6f8; border: 1px solid #d8eaee; border-radius: 8px;}
+.home .home-card-value {font-size: 32px; font-weight: 650; color: #176d80; line-height: 1.2; font-variant-numeric: tabular-nums;}
+.home .home-card-label {margin-top: 4px; font-size: 14px; font-weight: 600; color: #203248;}
+.home .home-card-note {margin-top: 8px; font-size: 12px; color: #56687c; line-height: 1.4;}
+.home .home-notice {margin: 0 0 20px; padding: 12px 16px; border-left: 4px solid #176d80; background: #edf6f8; color: #203248; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere;}
+.home .home-notice p {margin: 6px 0 0;}
+.home .home-notice.warn {border-color: #b7791f; background: #fff8e8;}
+.home .home-notice.error {border-color: #b33b44; background: #fff0f1; color: #b33b44; white-space: pre-wrap;}
+.home .home-row {display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-bottom: 20px;}
+.home .home-row .home-panel {margin-bottom: 0;}
+@media (max-width: 1100px) {
+  .home .home-row {grid-template-columns: minmax(0, 1fr);}
+}
+@media (max-width: 767px) {
+  .home {padding: 16px;}
+  .home .home-panel {padding: 16px;}
+}
