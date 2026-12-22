@@ -1,35 +1,37 @@
 # MetLip Front-End Automation
 
-`MetLipAutomation` is an R package and three-tab Shiny dashboard for metabolomics and lipidomics. It supports Technology Accessioning System (TAS) sample retrieval, acquired-sample naming, plate metadata, SciexOS sequence files, and independent processing of acquired data with MetLip Processing v2.6.0.
+`MetLipAutomation` is an R package and four-tab Shiny dashboard for metabolomics and lipidomics. Version **2.7.0** supports Technology Accessioning System (TAS) sample retrieval, acquired-sample naming, plate metadata, SciexOS sequence files, independent processing of acquired data with MetLip Processing v2.6.0, and Omics Stitching v2.7.0.
 
-The integrated version in this workspace is an **unpublished local candidate**. Package version `2.6.0` does not identify these changes on GitHub. No integration commit has been published or verified. Use the local candidate below; install from GitHub only after a tested full commit SHA has been recorded.
+Version `2.7.0` is a **release candidate until the merge and deployment checks pass**. A version label alone does not identify a tested GitHub commit. See [merge and Connect deployment instructions](deploy/connect/README.md) for validation, revision pinning, staging acceptance and rollback.
 
 The repository contains:
 
 | Path | Purpose |
 |------------------------------------|------------------------------------|
 | `R/` | Reusable package functions for metadata, plate, and sequence generation. |
-| `R/load_MetLip_FrontEnd.R` | Public launcher for TAS Accelerator, Sequence Generator and MetLip Processing. |
+| `R/load_MetLip_FrontEnd.R` | Public launcher for TAS Accelerator, Sequence Generator, MetLip Processing and Omics Stitching. |
 | `R/processing_*.R` | Processing helpers and session-scoped modules. |
+| `R/stitching_*.R` | Stitching numerical core, acquisition review, Shiny modules and portable report exports. |
 | `inst/processing/` | Installed browser assets, report templates and portable report helpers. |
+| `inst/stitching/` | Installed Stitching report template and replay helper. |
 | `inst/branding/` | Installed dashboard branding. |
 | `deploy/connect/` | Deployment entry point, dependency lockfile and local preparation instructions. |
-| `tests/testthat/` | Automated tests for plate metadata generation. |
+| `tests/testthat/` | Automated tests for TAS, sequences, plate metadata, processing, plots and stitching. |
 | `scripts/` | Development and exploratory scripts; these are not the supported application entry point. |
 
 ## Requirements and installation
 
-The package requires **R 4.4 or later**. The candidate lockfile records **R 4.6.1**; use that version for release validation. `qcdrift` is pinned to `Hood-BIFX/qcdrift@d4cc6399e0ed54748d787290494d0118a0ab9c2c`. Report R packages are declared in the package's `Suggests` and explicitly included in the deployment environment: `quarto`, `knitr`, `rmarkdown` and `htmltools`.
+The package requires **R 4.4 or later**. The checked-in deployment lockfile is a historical 2.6.0 local snapshot recording **R 4.6.1**; it has not been regenerated or validated for 2.7.0. Select an available supported R runtime on the target host and regenerate the lockfile from the tested installation before deploying. `qcdrift` is pinned to `Hood-BIFX/qcdrift@d4cc6399e0ed54748d787290494d0118a0ab9c2c`. Report R packages are declared in the package's `Suggests` and explicitly included in the deployment environment: `quarto`, `knitr`, `rmarkdown` and `htmltools`.
 
-From the integration workspace, prepare and check the local candidate in fresh directories:
+From the repository root, install dependencies and the local package with a supported R runtime:
 
-```bash
-python3 integration/phase6/run_checks.py \
-  --output integration/phase6/evidence/local-rerun \
-  --candidate integration/phase6/candidates/local-rerun
+```r
+install.packages(c("remotes", "devtools", "rcmdcheck"))
+remotes::install_deps(dependencies = TRUE, upgrade = "never")
+devtools::install(dependencies = FALSE, upgrade = "never")
 ```
 
-This builds a source archive, records the dependencies, and checks an installed package from an unrelated directory. It uses copies of installed dependencies for offline validation. It does not prove fresh retrieval from remote repositories. See [Connect preparation](deploy/connect/README.md) for restore, launch, GitHub pinning and manifest commands.
+Use `devtools::test()` and `rcmdcheck::rcmdcheck(args = "--as-cran", error_on = "warning")` before merging. See [Connect preparation](deploy/connect/README.md) for installation from an exact GitHub revision, dependency snapshots, manifest generation and host checks. The former `integration/phase*` scripts are not included in this repository.
 
 ### Run the dashboard
 
@@ -41,7 +43,7 @@ MetLipAutomation::load_MetLip_FrontEnd()
 
 For the deployment entry point, use `shiny::runApp("deploy/connect")` from the package root after selecting the restored library. Its `app.R` sets `shiny.maxRequestSize = 100 * 1024^2` (100 MiB) before calling the public launcher. Direct callers of the public launcher should set the same option when accepting uploads of that size. Package loading itself does not change global options.
 
-Styled HTML reports also require the **Quarto executable**, separately from the R package. The accepted local report run used Quarto CLI **1.9.38**. On the host, expose the executable through `PATH` or set `QUARTO_PATH` to its full executable filename. Confirm an actual report render under the application's runtime identity; executable discovery alone does not establish report readiness.
+Styled HTML reports also require the **Quarto executable**, separately from the R package. Local synthetic lipidomics, metabolomics and Stitching reports rendered successfully with **R 4.6.2**, the **quarto R package 1.5.1** and **Quarto CLI 1.6.37**. On the host, expose the executable through `PATH` or set `QUARTO_PATH` to its full executable filename. Confirm an actual report render under the application's runtime identity; local validation does not establish host readiness.
 
 ### TAS access
 
@@ -105,6 +107,18 @@ In PCA, open **Palette chooser** after **Tables** to edit categorical group colo
 Downloads include CSV/TSV matrices, PDFs, PCA models, ZIP bundles, HTML reports and portable report sources. Plot downloads preserve screen canvas dimensions, axis layout, display settings and zoom. Scores, loadings, biplot and the full pairs grid share the same plotting area and use the latest measured size across those tabs after resizing. Hidden tabs retain their measurements; plots not yet viewed use the corresponding container size when available. Long legends continue separately without reducing the plotting area.
 
 Reports include all available PCA figures (scores, loadings, biplot, pairs and scree) and the current left/right exploratory comparison views, labeled separately from the committed workflow. Report images scale proportionally, and the source archive retains their captured geometry and settings. Reports use template 0.14.0 and snapshot schema 6 with older-field compatibility. Normalization-factor tables and exports remain available; the retired factor plot remains excluded. Results and exports belong to the current session and use temporary storage.
+
+### 4. Omics Stitching (v2.7.0)
+
+Upload two peak-area wide matrices (CSV/TSV/TXT), shared sample metadata or method-specific metadata overrides (CSV/TSV/TXT/XLSX/XLS), and optional peak-picking annotations. Choose explicit matrix orientations and acquired/submitted identifier columns. Excel metadata supports sheet selection. Method labels include TCMU, SCFA, TBL, LM and GS. The tab reuses the Processing CSS.
+
+1. **Review inputs.** Each original acquisition occurrence retains its position even if its identifier is duplicated. Choose a submitted ID for conflicting MLA mappings; retain one acquisition per method/MLS or explicitly exclude it. QC and blank acquisitions are listed and excluded from the stitched study matrix. Apply acquisition decisions before any MLS-based total calculation. Unmapped study acquisitions must be excluded or corrected in the source metadata.
+2. **Confirm samples and metadata.** Review matched and method-only MLS samples. Explicitly approve the intersection when samples are unmatched, and choose values for conflicting metadata fields. Changing decisions invalidates downstream results.
+3. **Preprocess matched samples.** Independently enable annotation filtering, inclusive intensity threshold (default 10,000), detection filtering (default 50%), and feature-minimum imputation (default 20%). TCM annotation behavior uses existing exact-Y approval, suffix cleanup and largest-total signal selection, including controls in signal-selection totals. Subsequent processing uses matched study samples. The same annotation rules are available for LM/GS pending method-specific refinements. Prepared-data mode bypasses cleanup/filtering/imputation. Within-method TSN is optional in the handle route; dataset A initially defaults to TSN.
+4. **Assess stitching.** The handle route tests every shared prepared feature, with an optional exact class-token filter for TBL+GS (for example Cer or GlcCer). Class scope changes handle candidates only. Box plots show agreement across other paired metabolites; ranked dots show mean agreement + 1.5 x SD. The optimal-handle card preserves ties and insufficient-evidence cases. Manual selection is available among successfully fitted candidates. Imputed handle cells and failed candidates are recorded. Reference-total stitching uses pre-normalization inputs and applies `mean(reference sample totals) / reference sample total` to BOTH methods once, matching the TBL-to-LM workflow.
+5. **Commit and export.** Select a source method for overlapping metabolites, keep both, or choose per metabolite. The policy applies to all shared features regardless of handle scope. PCA supports transformation, feature scaling, component selection and optional metadata color/shape (None means one point color). Candidate PCA uses both method measurements for diagnostics; final exported PCA follows overlap resolution. Commit before downloading final CSV, standalone editable QMD, HTML or a report bundle. QMD embeds its tables and figure snapshot; the bundle adds complete tables, PDFs, fitted models, prepared matrices, imputation masks, settings, file checksums and a replay script. Original uploads are not copied into the bundle. HTML requires the same Quarto setup as Processing.
+
+The numerical core has no Shiny dependencies. Run `Rscript scripts/check_stitching.R` from the repository root for source-level numerical and export checks; the package's usual `testthat` workflow also includes these tests. Full dashboard acceptance requires the declared package dependencies and R >= 4.4.
 
 ## Package functions
 

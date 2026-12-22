@@ -1,189 +1,198 @@
-# Connect candidate preparation
+﻿# Merge and Connect deployment: 2.7.0
 
-This folder is a deployment scaffold. The integration is unpublished: there is
-no verified GitHub SHA for `MetLipAutomation` yet. The checked-in `renv.lock`
-records the tested local dependency versions and an honest **Local** application
-record. It becomes restorable when the Phase 6 runner supplies its matching
-source archive under `renv/cellar/`. It is not a Connect manifest.
+The package and deployment environment target **2.7.0**, including all four
+Shiny tabs. MetLip Processing keeps its independent v2.6.0 component label.
+This document describes release preparation; no merge or deployment is implied.
 
-The scaffold is excluded from the R package build. The installed package holds
-the UI, modules, browser resources and report templates; `app.R` only sets the
-100 MiB request limit and calls `MetLipAutomation::load_MetLip_FrontEnd()`.
+`renv.lock` and `DEPENDENCIES.csv` are historical 2.6.0 records from an earlier
+local candidate. That lock references a local archive that is not shipped here
+and records R 4.6.1. Do not restore it as the 2.7.0 release environment or change
+its version fields to imply validation. Regenerate both files from the exact
+installation validated for this release. The old `integration/phase*` workspace
+and its evidence are not present in this checkout.
 
-## Prepare and launch locally
+The installed package contains the dashboard, browser resources, Stitching replay
+helper and report templates. `app.R` sets the 100 MiB upload limit and calls
+`MetLipAutomation::load_MetLip_FrontEnd()`. This folder is excluded from package
+builds. Its helper scripts validate dependency versions and GitHub provenance.
 
-Run from the integration workspace with R 4.6.1 and the existing dependencies:
+## Local validation status (2026-12-22)
 
-```bash
-python3 integration/phase6/run_checks.py \
-  --output integration/phase6/evidence/local-rerun \
-  --candidate integration/phase6/candidates/local-rerun
+R 4.6.2 is installed and all declared Imports are available. Stitching tests
+passed without skips. Temporary Processing provenance and source-encoding edits
+made during release validation were subsequently reverted at the user's request;
+all six affected Processing files match their original committed contents.
+Previous package-check results therefore do not describe the final release tree.
+Re-run release validation before deployment. Processing retains its existing
+v2.6.0 result provenance; two existing assertions expecting the package version
+will report a mismatch with package version 2.7.0. The non-ASCII source warning
+may also recur. No Processing behavior or tests were changed to suppress these
+findings. The Stitching `tail()` namespace correction is retained.
+
+The missing Quarto dependency is resolved: **quarto R package 1.5.1** and
+**Quarto CLI 1.6.37** are available under R 4.6.2. Synthetic lipidomics,
+metabolomics and Stitching HTML reports rendered successfully before the
+Processing edits were reverted, with embedded styles, tables and figures.
+The render checks required child-process execution
+outside the agent sandbox. These local renders do not establish host readiness.
+
+CRAN/Bioconductor index access through R's default downloader still fails; the
+Quarto package was installed using the working R `curl` downloader. The
+`rcmdcheck` wrapper also reported missing Rtools; direct `R CMD build` and
+installation of this package succeeded. Run the full checks below and review
+the recorded warnings/notes before claiming release acceptance.
+
+On Windows, release checks must run in a UTF-8 locale. In a fresh PowerShell
+session, set these process-local values before invoking R/Rscript:
+
+```powershell
+$env:LC_ALL = 'English_United States.utf8'
+$env:LC_CTYPE = 'English_United States.utf8'
+$env:LANG = 'English_United States.utf8'
 ```
 
-Use fresh output paths. Exit 0 means the Phase 6 local checks pass; exit 1 is a
-check/build failure; exit 2 records a denied loopback launch. The runner copies
-installed dependencies into a temporary isolated library, builds the package,
-generates a lockfile, removes the installed app, synchronizes dependencies with
-`renv`, and reinstalls the retained archive with R's source installer. It checks namespace/numerical parity, launcher
-startup, all three tabs, the upload option, mocked TAS/Sequence workflows and a
-real HTTP launch. No TAS credentials or live requests are used. Test libraries
-and caches are removed; the source archive and candidate files remain reviewable.
+This replaces the agent environment's unsupported `C.UTF-8` setting. Confirm
+`l10n_info()[["UTF-8"]]` is `TRUE` in the R process used for release validation.
 
-To keep a library for interactive use, restore the candidate (network access may
-be required for dependencies). Bootstrap `renv` 1.2.4, `jsonlite` and `digest` in
-your R environment first if they are absent. From the workspace:
+## Before merging to main
 
-```bash
-Rscript --vanilla integration/phase6/candidates/local-rerun/scripts/restore.R \
-  integration/phase6/candidates/local-rerun
-```
-
-Then, in R from the workspace:
+The current local release-validation runtime is **R 4.6.2** (the package minimum
+remains R 4.4). Confirm that runtime is available on the target host and record
+the exact runtime and Quarto CLI version. Use a fresh R
+session and an isolated library for release validation. From the repository root:
 
 ```r
-candidate <- normalizePath("integration/phase6/candidates/local-rerun")
-.libPaths(c(file.path(candidate, "library"), .Library), include.site = FALSE)
-shiny::runApp(candidate, launch.browser = TRUE)
+install.packages(c("remotes", "devtools", "rcmdcheck"))
+remotes::install_deps(dependencies = TRUE, upgrade = "never")
+devtools::test()
+rcmdcheck::rcmdcheck(args = "--as-cran", error_on = "warning")
+devtools::install(dependencies = FALSE, upgrade = "never")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.7.0")
+options(shiny.maxRequestSize = 100 * 1024^2)
+MetLipAutomation::load_MetLip_FrontEnd()
 ```
 
-`restore.R` checks the local archive's SHA-256 against `release.json`, restores
-locked dependencies, installs the archive, and verifies versions and GitHub provenance. The local
-runner verifies restoration from the supplied archive and preinstalled
-dependencies. Fresh CRAN/GitHub retrieval and Linux restoration are separate
-checks, still required before hosting.
+Run checks against the full reviewed change set, including the new
+`R/stitching_*.R`, `inst/stitching/`, `man/tsn_long.Rd`,
+`scripts/check_stitching.R` and `tests/testthat/test-stitching.R` files.
+Review `git diff --check` and `git status --short` before committing. Keep local
+libraries, generated reports, input workbooks and credentials out of commits.
+`Rscript --vanilla scripts/check_stitching.R` is a supplemental source check;
+it does not replace installed-package checks or browser acceptance.
 
-## Dependency record
+Confirm the acceptance checklist below locally. Record test output, any skips,
+package-check findings and the tested commit in the PR. Resolve failures and
+review warnings before merging. After merge, validate the final main commit again
+if it differs from the tested revision. Retain the previous production bundle
+and its configuration for rollback.
 
-`DEPENDENCIES.csv` lists the complete locked runtime closure. Key accepted
-versions are R 4.6.1, Shiny 1.14.0, ggplot2 4.0.3, qcdrift 0.1.0, quarto R 1.5.1,
-knitr 1.51, rmarkdown 2.32, htmltools 0.5.9 and renv 1.2.4. The exact qcdrift
-revision is `d4cc6399e0ed54748d787290494d0118a0ab9c2c` in both the package's
-`Remotes` and the lockfile's `RemoteSha`. The installed package's original
-`RemoteRef: HEAD` metadata is preserved; the full `RemoteSha` pins restoration.
-Do not replace that SHA with a moving branch or HEAD.
+## Prepare the exact published revision
 
-Report packages appear in the environment's `Imports`, so optional package
-suggestions cannot disappear during deployment dependency discovery. `testthat`
-and `xml2` support local validation; they are outside the runtime lock unless
-required transitively. `rsconnect` is manifest tooling, not an app dependency;
-record its installed version with the manifest evidence.
-
-## Pin a GitHub candidate after publication
-
-Publication is a separate authorized step. Once the integrated package is
-available, record its full 40-character SHA and validate an installation from
-that revision. Do not claim the current local archive was fetched from GitHub.
-
-Copy this scaffold to a fresh release folder. In R, set real paths and the
-actual published SHA, install `renv`, `remotes` and `rsconnect` in `library`, then
-restore the locked dependencies and install only that package revision:
+After the reviewed commit is available on GitHub, copy this folder to a fresh
+release directory outside the checkout. In a fresh R session, set real absolute
+paths and the full 40-character commit SHA. Use an available R >= 4.4 runtime
+supported by the target Connect host; the snapshot records that runtime.
 
 ```r
-candidate <- normalizePath("/path/to/fresh-release-folder")
-library <- file.path(candidate, "library")
-dir.create(library, showWarnings = FALSE)
-.libPaths(c(library, .libPaths()))
+candidate <- normalizePath("/absolute/path/to/fresh-release-folder")
+release_lib <- file.path(candidate, "library")
+dir.create(release_lib, recursive = TRUE, showWarnings = FALSE)
+.libPaths(c(release_lib, .Library), include.site = FALSE)
+options(repos = c(CRAN = "https://cloud.r-project.org"))
 sha <- "REPLACE_WITH_THE_TESTED_40_CHARACTER_GITHUB_SHA"
 stopifnot(grepl("^[0-9a-f]{40}$", sha))
-renv::restore(project = candidate, library = library,
-              exclude = "MetLipAutomation", prompt = FALSE)
-remotes::install_github(paste0("IDSS-NIAID/MetLip-FrontEnd-Automation@", sha),
-                       lib = library, dependencies = FALSE, upgrade = "never")
+install.packages(c("renv", "remotes", "rsconnect", "quarto", "knitr",
+                   "rmarkdown", "htmltools", "testthat", "rcmdcheck"))
+remotes::install_github(
+  paste0("IDSS-NIAID/MetLip-FrontEnd-Automation@", sha),
+  lib = release_lib, dependencies = TRUE, upgrade = "never")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.7.0")
+stopifnot(identical(packageDescription("MetLipAutomation")$RemoteSha, sha))
 ```
 
-Write a new GitHub lock from the actual installed metadata (never edit a local
-record to invent provenance):
+Run the tests and package check against a checkout of that same SHA and this
+library. Launch `shiny::runApp(candidate)` and complete the acceptance checklist
+against the installed package. Mock TAS calls for automated checks; a live TAS
+upload changes production records and requires a designated test workflow.
 
-```bash
-Rscript --vanilla /path/to/fresh-release-folder/scripts/snapshot.R \
-  /path/to/fresh-release-folder /path/to/fresh-release-folder/library github FULL_SHA
+Snapshot the actual installed environment from that session (the helper reads
+its arguments through `commandArgs(TRUE)`, so invoke it using Rscript):
+
+```text
+Rscript --vanilla /absolute/path/to/fresh-release-folder/scripts/snapshot.R /absolute/path/to/fresh-release-folder /absolute/path/to/fresh-release-folder/library github FULL_SHA
 ```
 
-Validate that installed GitHub package using the retained Phase 2 numerical,
-Phase 4 workflow and Phase 5 report/session checks, as well as `app.R` startup
-and real HTTP/browser acceptance. Record exact commands, logs, revision,
-lockfile hash, R/tool versions and report results together. The Phase 6 local
-runner always builds this workspace; rerunning it alone does **not** validate
-a separately installed GitHub revision.
+The snapshot writes `renv.lock` and `DEPENDENCIES.csv` with actual package versions,
+the R runtime and GitHub provenance. Preserve the pinned qcdrift revision
+`d4cc6399e0ed54748d787290494d0118a0ab9c2c`; `environment.R` rejects a different pin.
+Review and retain the generated records with the release evidence. Update the
+repository copies with the validated records for future releases.
 
-For example, from an unrelated directory, set these shell variables to real
-absolute paths and run against that GitHub installation:
+Use a second, empty library to prove restoration from the new lock rather than
+relying on the packages used to create it. Bootstrap `renv` in the calling R
+session's library, then run:
 
-```bash
-workspace=/absolute/path/to/MetLip-FrontEnd-Automation_Galenspace
-release_library=/absolute/path/to/fresh-release-folder/library
-release_evidence=/absolute/path/to/fresh-release-evidence
-mkdir -p "$release_evidence"
-Rscript --vanilla "$workspace/integration/phase2/check_installed.R" \
-  "$workspace" "$release_library" "$release_evidence"
-Rscript --vanilla "$workspace/integration/phase4/check_dashboard.R" \
-  "$workspace" "$release_library"
-Rscript --vanilla "$workspace/integration/phase5/check_downloads.R" "$workspace" "$release_library"
-Rscript --vanilla "$workspace/integration/phase5/check_sessions.R" "$workspace" "$release_library"
-Rscript --vanilla "$workspace/integration/phase5/check_failures.R" "$workspace" "$release_library"
-Rscript --vanilla "$workspace/integration/phase5/check_reports.R" \
-  "$workspace" "$release_library" test_report_qc_availability "$release_evidence"
-Rscript --vanilla "$workspace/integration/phase5/check_reports.R" \
-  "$workspace" "$release_library" test_report_presentation "$release_evidence"
-python3 "$workspace/integration/phase5/check_concurrent.py" \
-  "$workspace" "$release_library" "$release_evidence"
-python3 "$workspace/integration/phase6/probe_http.py" \
-  /absolute/path/to/fresh-release-folder "$release_library" "$release_evidence"
+```text
+Rscript --vanilla /absolute/path/to/fresh-release-folder/scripts/restore.R /absolute/path/to/fresh-release-folder /absolute/path/to/restore-library
 ```
 
-Install the validation tools (`testthat`, `xml2`, `codetools`) into that library
-when needed. Review the Phase 4/5 browser checklists with that same installation.
-Do not generate the manifest if those checks fail. The `check_candidate.R`
-unpublished-source rejection assertions are specific to the local candidate;
-use the public entry point/HTTP probe for the future GitHub launch.
+Use the exact R version now recorded in the generated lock. Re-run startup and
+report acceptance with the restored library selected. Test restoration on the
+Connect host's operating system as well; Windows validation alone does not
+establish Linux compatibility.
 
-## Write the manifest without deploying
+## Generate the manifest and stage
 
-After the exact GitHub revision passes validation:
+After the exact revision and restored environment pass validation:
 
-```bash
-Rscript --vanilla /path/to/fresh-release-folder/scripts/write_manifest.R \
-  /path/to/fresh-release-folder /path/to/fresh-release-folder/library FULL_SHA
+```text
+Rscript --vanilla /absolute/path/to/fresh-release-folder/scripts/write_manifest.R /absolute/path/to/fresh-release-folder /absolute/path/to/fresh-release-folder/library FULL_SHA
 ```
 
-The helper rejects local/unknown sources, a mismatched SHA, changed dependency
-versions, and changed qcdrift provenance. It calls `rsconnect::writeManifest()`
-with strict lockfile resolution and an explicit file list: `app.R`,
-`DESCRIPTION`, `renv.lock`. Libraries, credentials, source archives, fixtures,
-evidence and helper scripts are excluded. This is a Shiny app; `quarto = FALSE`
-controls bundle type, while reports call Quarto separately at runtime. The
-helper checks both GitHub SHAs in the resulting manifest and does not deploy.
+The helper checks the locked versions, full application SHA and qcdrift pin,
+then writes a strict dependency manifest for `app.R`, `DESCRIPTION` and
+`renv.lock`. It does not deploy. Review the manifest and retain it with the SHA,
+lockfile, dependency list, R/Quarto/rsconnect versions and test logs. Regenerate
+it after any bundled-file or dependency change. Install `rsconnect` in the
+restored library too if generating a manifest from that library.
 
-Regenerate and review the manifest after changing bundled files or dependencies.
-Retain it and its tool versions alongside the tested revision. Current local
-validation cannot execute its successful path: `rsconnect` is missing and no
-published integration SHA exists. The rejection of an unpublished candidate is
-tested. These instructions follow Posit's [manifest API](https://rstudio.github.io/rsconnect/reference/writeManifest.html)
-and [strict dependency resolution](https://rstudio.github.io/rsconnect/reference/appDependencies.html).
+Deploy the reviewed bundle to a separate staging app using the organization's
+existing Connect publishing process. Complete the checklist under the staging
+runtime identity before production promotion. Preserve the existing production
+access controls and environment configuration. If acceptance fails, retain or
+restore the previous production bundle and investigate before promotion.
 
-## Remaining host requirements
+## Acceptance checklist
 
-- Provide the recorded R runtime and Linux system libraries/build tools needed
-  by the locked packages. Validate restoration on the actual Connect host;
-  local macOS installations do not establish Linux compatibility.
-- Install **Quarto CLI separately**; the accepted local reports used 1.9.38.
-  The R `quarto` package does not install the executable. Set `QUARTO_PATH` to
-  the full executable path for the application's process, or provide it on
-  that process's `PATH`. Connect's configured Quarto discovery and an app's
-  runtime environment should both be checked. See [Connect's Quarto setup](https://docs.posit.co/connect/admin/quarto/).
-- Allow the application identity to write its R temporary directory and
-  Quarto/Sass cache. Confirm a fully styled render; `--version` alone is
-  insufficient. No home/cache overrides are shipped in `app.R`.
-- Permit dependency retrieval from configured CRAN/GitHub sources, including
-  any organization-required private-repository authentication. Store secrets
-  in the hosting environment, never in the lockfile or bundle.
-- Preserve `TAS_PCS_API_KEY`, `TAS_PCS_UPN`, production TAS configuration and
-  existing Connect access controls. The release scaffold does not change them.
-- Confirm upstream proxy/request limits permit the application's 100 MiB
-  setting. Size workers and timeouts from representative processing/report
-  runs; Phase 6 does not establish memory/CPU capacity or concurrency limits.
+- Confirm all four tabs load from the installed 2.7.0 package, including the
+  Stitching version badge and installed CSS/report resources.
+- TAS and Sequence: confirm sample retrieval and confirmation in the designated
+  test workflow, upload an acquired-samples workbook, assign matrices and export
+  plate metadata, sequence ZIP and injection order with QC/blank rows.
+- Processing: exercise raw adduct stripping, raw-data processing, prepared-data
+  loading, normalization/scaling, PCA, plot downloads and a styled HTML report.
+- Stitching: exercise both orientations, shared and method-specific metadata,
+  duplicate/missing acquisition decisions, unmatched samples and metadata
+  conflicts; verify changes invalidate downstream results.
+- Stitching: run handle and reference-total routes, preprocessing and prepared
+  mode, overlap decisions, final PCA and commit. Open CSV, editable QMD, HTML and
+  report bundle exports; render the standalone QMD and exercise the bundle replay.
+- Run two independent sessions; confirm uploads, decisions and results remain
+  separate. Check temporary cleanup and representative memory/CPU usage, worker
+  timeouts and concurrent report rendering.
+- Verify the 100 MiB application limit against host/proxy limits and confirm
+  failed uploads and invalid inputs produce useful messages.
 
-Phase 7 requires an explicit deployment request and a separate staging app.
-Validate restoration, uploads, processing, reports, concurrent sessions,
-temporary cleanup and resource usage there before production promotion. Keep
-the previous production bundle for rollback.
+## Host configuration
+
+Install the selected R runtime and required system build libraries. Install
+**Quarto CLI separately** from the R package and expose it on the app process's
+`PATH`, or set `QUARTO_PATH` to the full executable filename. Confirm real,
+fully styled Processing and Stitching reports under the runtime identity;
+executable discovery alone is insufficient.
+
+Allow writes to R temporary storage and Quarto/Sass caches. Permit approved
+CRAN/GitHub dependency retrieval. Store credentials in Connect environment
+configuration. Preserve `TAS_PCS_API_KEY`, `TAS_PCS_UPN`, the production TAS URL
+and current Connect access policy. Never include secrets or uploaded research
+data in the manifest, lockfile or deployment bundle.

@@ -1,0 +1,73 @@
+---
+title: "Omics Stitching Diagnostics"
+format:
+  html:
+    embed-resources: true
+    toc: true
+    code-fold: true
+    theme: flatly
+params:
+  snapshot: null
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{=html}
+<style>
+body {background:#f4f7fa;color:#203248;font-family:system-ui,-apple-system,sans-serif;}
+main {background:#fff;padding:28px;border:1px solid #dce5ec;border-radius:10px;}
+h1,h2,h3 {color:#176d80;} a {color:#176d80;}
+table {font-size:13px;} pre {white-space:pre-wrap;}
+.stitch-figure {width:100%;height:auto;border:1px solid #dce5ec;border-radius:8px;margin:12px 0;}
+.stitch-table {overflow:auto;max-height:36rem;margin:16px 0;}
+</style>
+```
+
+```{r}
+# EMBEDDED_STITCHING_SNAPSHOT
+show_table <- function(d) {
+  cat('<div class="stitch-table">')
+  print(knitr::kable(d, format = "html", escape = TRUE, row.names = FALSE))
+  cat('</div>')
+}
+```
+
+## Committed workflow
+
+```{r results='asis'}
+show_table(snapshot$summary)
+```
+
+## Methods
+
+Acquisition choices were applied before MLS grouping, preprocessing and total calculation. Only reviewed matched study samples enter the stitched matrices. QC and blank acquisitions are listed in the review export and excluded from this study workflow. Metadata conflicts and sample exclusions are recorded below.
+
+Unprepared inputs use the selected annotation approval, intensity threshold, detection filter and feature-minimum imputation. TCM annotation handling retains exact Y approval, supported suffix cleanup, and largest-total signal selection across matched retained study acquisitions plus QC and blanks. Subsequent filtering and normalization use matched study samples only. Prepared inputs bypass filtering and imputation.
+
+For the handle route, each eligible shared metabolite in the selected scope is tested separately. Each second-method sample is multiplied by its reference-handle value divided by its second-method-handle value. Class filtering changes candidate handles only. Paired PC1-PC2 rotation vectors are evaluated for other shared metabolites; the tested handle is excluded. Overall score equals mean agreement plus 1.5 times its standard deviation. Lower is better. Rankings are descriptive and depend on PCA settings; failures and imputed handle cells are recorded.
+
+For the reference-total route, both methods are multiplied by mean(reference sample totals) divided by the corresponding reference sample total. Totals are calculated after selected filtering and imputation, before normalization. These factors are applied once to both methods.
+
+Final feature selection follows the recorded overlap policy. Final PCA uses this feature selection, while handle-ranking diagnostics use the full candidate matrices. Constant features are excluded only from PCA. Centered PCA contributions describe variance; uncentered contributions describe sums of squares. PCA color and shape are visual annotations and do not enter the fit.
+
+## Stitch diagnostics and PCA
+
+```{r results='asis'}
+if (!length(snapshot$figures)) cat("No figures were available for this committed workflow.\n")
+for (name in names(snapshot$figures)) {
+  cat('<h3>', htmltools::htmlEscape(gsub('_', ' ', name)), '</h3>\n')
+  cat('<img class="stitch-figure" alt="', htmltools::htmlEscape(name, attribute = TRUE),
+      '" src="data:image/png;base64,', gsub('[\r\n]', '', snapshot$figures[[name]]), '"/>\n', sep = '')
+}
+```
+
+## Data, settings and review decisions
+
+```{r results='asis'}
+for (name in names(snapshot$tables)) {
+  cat('<h3>', htmltools::htmlEscape(gsub('_', ' ', name)), '</h3>\n')
+  show_table(snapshot$tables[[name]])
+}
+```

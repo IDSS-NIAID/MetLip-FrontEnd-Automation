@@ -52,7 +52,8 @@ dashboard_ui <- function() {
     sidebarMenu(
       menuItem("TAS Accelerator", tabName = "acquired_tab", icon = icon("cogs")),
       menuItem("Sequence Generator", tabName = "plate_tab", icon = icon("th")),
-      menuItem("MetLip Processing", tabName = "processing_tab", icon = icon("chart-line"))
+      menuItem("MetLip Processing", tabName = "processing_tab", icon = icon("chart-line")),
+      menuItem("Omics Stitching", tabName = "stitching_tab", icon = icon("link"))
     )
   ),
   dashboardBody(
@@ -62,7 +63,8 @@ dashboard_ui <- function() {
       tas_accelerator_ui("tas_accelerator"),
       sequence_generator_ui("sequence_generator"),
       shinydashboard::tabItem(tabName = "processing_tab",
-        metlip_processing_ui("metlip_processing"))
+        metlip_processing_ui("metlip_processing")),
+      shinydashboard::tabItem(tabName = "stitching_tab", stitching_ui("omics_stitching"))
     )
   )
 )}

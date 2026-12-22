@@ -5,6 +5,9 @@
 .Ruserdata
 *.Rproj
 rsconnect/
+.stitch-test-library/
+.release/
+tests/testthat/testthat-problems.rds
 
 *.csv
 !deploy/connect/DEPENDENCIES.csv
