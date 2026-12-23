@@ -105,15 +105,49 @@ test_that("Excel peak-sheet controls are independent of metadata and invalidate 
       `a-peak_sheet` = "Raw", `b-peak_sheet` = "First", `a-method` = "TBL", `b-method` = "LM",
       `a-id_column` = "MLA", `a-mls_column` = "MLS", `b-id_column` = "MLA", `b-mls_column` = "MLS",
       blank = "^Blank", qc = "^QC")
-    session$setInputs(inspect = 1)
+    session$setInputs(confirm_metadata = 1)
+    session$setInputs(review_a = 1)
+    session$setInputs(apply_review = 1)
+    session$setInputs(review_b = 1)
     expect_length(state$review, 2)
     expect_equal(unname(state$review[[1]]$peak$x[1, 1]), 20000)
     expect_equal(unname(state$review[[2]]$peak$x[1, 1]), 40000)
     expect_identical(state$review[[1]]$provenance$Sheet, c("Raw", ""))
     session$setInputs(`a-peak_sheet` = "First")
-    expect_null(state$review)
-    session$setInputs(inspect = 2)
+    expect_null(state$review[[1]])
+    expect_false(any(state$confirmed))
+    session$setInputs(review_a = 2)
     expect_equal(unname(state$review[[1]]$peak$x[1, 1]), 40000)
+  })
+})
+
+test_that("text uploads render acquisition review with repeated submitted IDs", {
+  peak <- tempfile(fileext = ".txt"); meta <- tempfile(fileext = ".csv")
+  on.exit(unlink(c(peak, meta)))
+  writeLines(c("Compound\tA1\tA2\tA3", "F1\t20000\t30000\t40000"), peak)
+  utils::write.csv(data.frame(MLA = paste0("A", 1:3), MLS = c("S1", "S1", "S2")),
+    meta, row.names = FALSE)
+  shiny::testServer(stitching_server, {
+    session$setInputs(shared_metadata = list(name = "metadata.csv", datapath = meta),
+      `a-peak` = list(name = "peak.txt", datapath = peak),
+      `b-peak` = list(name = "peak.txt", datapath = peak),
+      `a-method` = "TBL", `b-method` = "LM",
+      `a-id_column` = "MLA", `a-mls_column` = "MLS",
+      `b-id_column` = "MLA", `b-mls_column` = "MLS",
+      blank = "^Blank", qc = "^QC")
+    session$setInputs(confirm_metadata = 1)
+    session$setInputs(review_a = 1)
+    expect_length(state$review, 2)
+    # Force the UI output: reviewing state alone does not exercise rendering.
+    html <- output$acquisition_review$html
+    expect_match(html, "TBL acquisitions", fixed = TRUE)
+    expect_false(grepl("LM acquisitions", html, fixed = TRUE))
+    expect_match(html, "Multiple-acquisition MLS groups", fixed = TRUE)
+    expect_match(html, "Multiple acquisitions for MLS", fixed = TRUE)
+    session$setInputs(decision_1_1_1 = "keep", decision_1_1_2 = "exclude")
+    session$setInputs(apply_review = 1)
+    session$setInputs(review_b = 1)
+    expect_match(output$acquisition_review$html, "LM acquisitions", fixed = TRUE)
   })
 })
 

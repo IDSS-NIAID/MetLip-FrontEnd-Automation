@@ -1,21 +1,18 @@
 # Shiny composition for the independent two-method stitching workflow.
-stitch_dataset_ui <- function(id, label) {
+stitch_dataset_ui <- function(id, label, raw_only = FALSE) {
   ns <- shiny::NS(id)
-  shiny::tags$details(open = NA,
-    shiny::tags$summary(label),
-    shiny::selectInput(ns("method"), "MS method", c("TCMU", "SCFA", "TBL", "LM", "GS")),
+  shiny::tagList(shiny::h4(label),
     shiny::fileInput(ns("peak"), "Peak-area data", accept = c(".csv", ".xlsx", ".txt", ".tsv", ".xls")),
+    shiny::uiOutput(ns("import_status")),
+    shiny::conditionalPanel("output.peak_uploaded", ns = ns,
+    shiny::selectInput(ns("method"), "MS method", c("TCMU", "SCFA", "TBL", "LM", "GS")),
     shiny::uiOutput(ns("peak_format_ui")),
     shiny::selectInput(ns("orientation"), "Orientation", c("Auto-detect" = "auto", "Features in rows" = "features", "Samples in rows" = "samples")),
     shiny::uiOutput(ns("peak_column_ui")),
-    shiny::helpText("CSV/TXT/TSV: comma or tab-delimited tables. SciexOS sample-row exports are coerced automatically: a leading UNKNOWN/UNKOWN marker record is removed, Sample Name supplies acquisition IDs, Sample Type is excluded, and N/A areas become missing values. Excel: choose the peak-area sheet. Batch labels are retained. Raw-data preprocessing uses Processing's feature/adduct cleanup; prepared data keeps feature names unchanged."),
     shiny::selectInput(ns("id_type"), "Peak-area sample IDs", c("Acquired IDs (MLA)" = "MLA", "Submitted IDs (MLS)" = "MLS")),
-    shiny::fileInput(ns("metadata"), "Method-specific metadata (overrides shared file)", accept = c(".csv", ".tsv", ".txt", ".xlsx", ".xls")),
-    shiny::uiOutput(ns("sheet_ui")),
-    shiny::uiOutput(ns("metadata_status")),
     shiny::selectInput(ns("id_column"), "Metadata acquired-ID column", character()),
     shiny::selectInput(ns("mls_column"), "Metadata submitted-ID column", character()),
-    shiny::checkboxInput(ns("prepared"), "Use prepared data (skip filtering and imputation)", FALSE),
+    if (!raw_only) shiny::checkboxInput(ns("prepared"), "Use prepared data (skip filtering and imputation)", FALSE),
     shiny::conditionalPanel("!input.prepared", ns = ns,
       shiny::checkboxInput(ns("annotation"), "Apply peak-picking annotation filtering", FALSE),
       shiny::conditionalPanel("input.annotation", ns = ns,
@@ -29,17 +26,19 @@ stitch_dataset_ui <- function(id, label) {
         shiny::numericInput(ns("presence"), "Minimum sample detection (%)", 50, min = 0, max = 100)),
       shiny::checkboxInput(ns("impute"), "Impute missing values and nondetections", TRUE),
       shiny::numericInput(ns("fraction"), "Imputation: % of feature minimum", 20, min = .01, max = 100)),
-    shiny::selectInput(ns("normalization"), "Within-method normalization (handle route)", c("None / already normalized" = "none", "Total sum" = "tsn")),
-    shiny::helpText("Reference-total stitching uses both inputs before normalization and applies reference factors once. Prepared inputs for that route must not already be normalized."))
+    if (!raw_only) shiny::selectInput(ns("normalization"), "Within-method normalization (handle route)", c("None / already normalized" = "none", "Total sum" = "tsn"))))
 }
 
-stitch_dataset_server <- function(id, shared_metadata, default_method, default_normalization) {
+stitch_dataset_server <- function(id, shared_metadata, default_method, default_normalization,
+                                  shared_sheet = function() 1, raw_only = FALSE) {
   shiny::moduleServer(id, function(input, output, session) {
     shiny::observeEvent(TRUE, {
       shiny::updateSelectInput(session, "method", selected = default_method)
       shiny::updateSelectInput(session, "normalization", selected = default_normalization)
     }, once = TRUE)
-    upload <- shiny::reactive(input$metadata %||% shared_metadata())
+    upload <- shiny::reactive(shared_metadata())
+    output$peak_uploaded <- function(...) !is.null(input$peak)
+    shiny::outputOptions(output, "peak_uploaded", suspendWhenHidden = FALSE)
     output$peak_format_ui <- shiny::renderUI({
       u <- input$peak
       if (!is.null(u) && stitch_peak_is_excel(u$name)) {
@@ -47,11 +46,16 @@ stitch_dataset_server <- function(id, shared_metadata, default_method, default_n
           readxl::excel_sheets(u$datapath)),
           error = function(e) shiny::div(class = "notice error", conditionMessage(e))))
       }
-      shiny::selectInput(session$ns("delimiter"), "Peak-area delimiter", c("Auto" = "auto", "Comma" = ",", "Tab" = "\t"))
+      NULL
     })
     peak_table <- shiny::reactive({
       u <- input$peak; shiny::req(u)
-      stitch_read_peak_table(u$datapath, u$name, input$delimiter %||% "auto", input$peak_sheet %||% 1)
+      stitch_read_peak_table(u$datapath, u$name, stitch_upload_delimiter(u$name), input$peak_sheet %||% 1)
+    })
+    output$import_status <- shiny::renderUI({
+      u <- input$peak; if (is.null(u)) return(NULL)
+      tryCatch({ d <- peak_table(); shiny::p(paste(u$name, "—", nrow(d), "rows and", ncol(d), "columns read.")) },
+        error = function(e) shiny::div(class = "notice error", paste(u$name, conditionMessage(e))))
     })
     output$peak_column_ui <- shiny::renderUI({
       if (is.null(input$peak) || identical(input$orientation, "features")) return(NULL)
@@ -62,20 +66,9 @@ stitch_dataset_server <- function(id, shared_metadata, default_method, default_n
           c("Auto-detect" = "", stats::setNames(columns, columns)), selected = "")
       }, error = function(e) shiny::div(class = "notice error", conditionMessage(e)))
     })
-    output$sheet_ui <- shiny::renderUI({
-      u <- upload(); if (is.null(u)) return(NULL)
-      if (!tolower(tools::file_ext(u$name)) %in% c("xlsx", "xls")) return(NULL)
-      sheets <- readxl::excel_sheets(u$datapath)
-      shiny::selectInput(session$ns("sheet"), "Metadata sheet", sheets)
-    })
     metadata <- shiny::reactive({
       u <- upload(); shiny::req(u)
-      read_metadata_table(u$datapath, u$name, "auto", input$sheet %||% 1)
-    })
-    output$metadata_status <- shiny::renderUI({
-      if (is.null(upload())) return(shiny::helpText("Upload shared or method-specific metadata."))
-      tryCatch({ m <- metadata(); shiny::helpText(paste(nrow(m), "metadata rows available.")) },
-        error = function(e) shiny::div(class = "notice error", conditionMessage(e)))
+      read_metadata_table(u$datapath, u$name, stitch_upload_delimiter(u$name), shared_sheet())
     })
     shiny::observeEvent(metadata(), {
       columns <- names(metadata()); labels <- normalize_label(columns)
@@ -89,15 +82,15 @@ stitch_dataset_server <- function(id, shared_metadata, default_method, default_n
     })
     spec <- shiny::reactive(list(method = input$method %||% default_method,
       peak = input$peak, peak_sheet = input$peak_sheet %||% 1, peak_id_column = input$peak_id_column %||% "",
-      metadata_upload = upload(), sheet = input$sheet %||% 1,
+      metadata_upload = upload(), sheet = shared_sheet(),
       id_column = input$id_column, mls_column = input$mls_column,
-      orientation = input$orientation %||% "auto", delimiter = input$delimiter %||% "auto",
+      orientation = input$orientation %||% "auto", delimiter = stitch_upload_delimiter(input$peak$name %||% ""),
       id_type = input$id_type %||% "MLA", notes = input$notes,
-      settings = list(prepared = isTRUE(input$prepared), annotation = isTRUE(input$annotation),
+      settings = list(prepared = !raw_only && isTRUE(input$prepared), annotation = isTRUE(input$annotation),
         intensity = isTRUE(input$intensity), threshold = input$threshold %||% 10000,
         missing_filter = isTRUE(input$missing_filter), presence = (input$presence %||% 50) / 100,
         impute = isTRUE(input$impute), fraction = (input$fraction %||% 20) / 100,
-        normalization = input$normalization %||% default_normalization)))
+        normalization = if (raw_only) "none" else input$normalization %||% default_normalization)))
     list(spec = spec, metadata = metadata, peak_table = peak_table)
   })
 }
@@ -107,19 +100,30 @@ stitching_ui <- function(id) {
   ui <- shiny::div(class = "metlip-processing metlip-stitching", id = ns("container"), `data-metlip-prefix` = ns(""),
     shiny::div(class = "app-header", shiny::h1("Omics Stitching"),
       shiny::p("Review sample identities, prepare two methods, and scale and bind their measurements."),
-      shiny::span(class = "app-version", "v2.7.0")),
+      shiny::span(class = "app-version", "v2.8.0")),
     shiny::sidebarLayout(
       shiny::sidebarPanel(width = 3,
         shiny::textInput(ns("title"), "Project / report title", "Omics stitching diagnostics"),
         shiny::textInput(ns("author"), "Author", ""),
-        shiny::fileInput(ns("shared_metadata"), "Shared sample metadata", accept = c(".csv", ".tsv", ".txt", ".xlsx", ".xls")),
-        stitch_dataset_ui(ns("a"), "Dataset A"), stitch_dataset_ui(ns("b"), "Dataset B"),
-        shiny::tags$details(shiny::tags$summary("Sample roles"),
-          shiny::textInput(ns("blank"), "Blank ID pattern", "^Blank(_[0-9]+)?(_batch_[0-9]+)?$"),
-          shiny::textInput(ns("qc"), "QC ID pattern", "^QC(_[0-9]+)?(_batch_[0-9]+)?$"),
-          shiny::helpText("QC and blanks are listed in review and excluded from the stitched study matrix.")),
-        shiny::actionButton(ns("inspect"), "1. Review inputs", class = "btn-primary", width = "100%"),
+        shiny::uiOutput(ns("file_progress")),
+        shiny::conditionalPanel("!output.metadata_confirmed", ns = ns,
+          shiny::h4("1. Shared sample metadata"),
+          shiny::fileInput(ns("shared_metadata"), "Shared sample metadata", accept = c(".csv", ".tsv", ".txt", ".xlsx", ".xls")),
+          shiny::uiOutput(ns("shared_sheet_ui")), shiny::uiOutput(ns("shared_metadata_status")),
+          shiny::actionButton(ns("confirm_metadata"), "Confirm metadata and continue", class = "btn-primary")),
+        shiny::conditionalPanel("output.active_a", ns = ns,
+          stitch_dataset_ui(ns("a"), "2. Dataset A"),
+          shiny::actionButton(ns("review_a"), "Review Dataset A", class = "btn-primary")),
+        shiny::conditionalPanel("output.active_b", ns = ns,
+          stitch_dataset_ui(ns("b"), "3. Dataset B", raw_only = TRUE),
+          shiny::actionButton(ns("review_b"), "Review Dataset B", class = "btn-primary")),
+        shiny::conditionalPanel("output.metadata_confirmed", ns = ns,
+          shiny::actionLink(ns("edit_metadata"), "Edit metadata"), shiny::br(),
+          shiny::actionLink(ns("edit_a"), "Edit Dataset A")),
+        shiny::conditionalPanel("output.files_confirmed", ns = ns,
+        shiny::actionLink(ns("edit_b"), "Edit Dataset B"),
         shiny::hr(),
+        shiny::conditionalPanel("output.analysis_ready", ns = ns,
         shiny::div(class = "stitch-route-switch", shiny::radioButtons(ns("route"), "Stitch using", c("Common-metabolite handles" = "handle", "Reference total sum" = "total"), inline = TRUE)),
         shiny::selectInput(ns("reference"), "Reference dataset", c("Dataset A" = "A", "Dataset B" = "B")),
         shiny::uiOutput(ns("direction")),
@@ -131,11 +135,12 @@ stitching_ui <- function(id) {
         shiny::selectInput(ns("transform"), "PCA transformation", c("None" = "none", "Log2" = "log2")),
         shiny::selectInput(ns("scaling"), "PCA feature scaling", c("Unit variance" = "unit", "Pareto" = "pareto", "Center only" = "center", "None" = "none")),
         shiny::actionButton(ns("assess"), "4. Run stitching assessment", class = "btn-primary", width = "100%"),
-        shiny::helpText("Changing source inputs clears review and results. Settings changed after assessment require reassessment and a new committed result.")),
+        shiny::helpText("Changing source inputs clears review and results. Settings changed after assessment require reassessment and a new committed result.")))),
       shiny::mainPanel(width = 9,
         shiny::uiOutput(ns("status")),
         shiny::tabsetPanel(id = ns("tabs"),
           shiny::tabPanel("Input review", value = "review",
+            shiny::uiOutput(ns("metadata_preview")),
             shiny::uiOutput(ns("acquisition_review")),
             shiny::uiOutput(ns("sample_review")), shiny::uiOutput(ns("metadata_review"))),
           shiny::tabPanel("Preprocessing", value = "preprocessing",
@@ -183,10 +188,10 @@ stitching_ui <- function(id) {
             shiny::p("Stitching aligns the same submitted samples across two MS methods, applies a sample-specific multiplier, and combines their feature measurements. PCA then summarizes the combined sample patterns and helps assess candidate handles. The formulas below describe this tab's calculations."),
             shiny::h4("Sample review and preprocessing"),
             shiny::p("Peak-area uploads accept CSV, TXT, TSV, XLSX and XLS tables. SciexOS exports with Sample Name and Sample Type columns are recognized automatically. A leading non-measurement record populated with UNKNOWN (or UNKOWN) is removed; real sample records, including a numeric record named Unknown, are retained. Sample Name provides acquisition IDs, Sample Type is excluded from measurements, and the table is transposed internally to feature rows and sample columns. N/A-containing area cells become missing values, preserving the sample denominator for detection filtering. The original data-row positions and import cleanup are recorded for review."),
-            shiny::p("Text delimiters and matrix orientation are detected automatically; ambiguous layouts require an explicit orientation and, for samples in rows, a sample-ID column. Excel peak areas and metadata have separate sheet selectors. Other preamble rows, long-format exports and unrelated non-measurement columns require correction before upload. Raw-data cleanup removes d7_SPLASH standards. If enabled, TCM annotation approval and signal selection occur next. All-missing features are then removed; the shared adduct cleanup follows when annotations are not enabled. All-missing exclusions are exported in removed_NA_metab_list audit tables. Zero is not treated as missing at this cleanup stage; the later detection filter can still remove all-undetected features. Prepared data bypasses feature cleanup/filtering/imputation but still receives structural SciexOS import coercion."),
-            shiny::p("Review acquisitions before grouping by MLS. Exactly one acquisition per method and submitted sample is retained. Metadata conflicts require explicit selection; unmatched samples require explicit intersection approval."),
-            shiny::p("TCM annotation rules are preserved: exact Y approval of original identifiers, removal of one supported trailing suffix, and selection of the largest-total approved signal. Signal-selection totals use matched retained study acquisitions plus QC and blanks, as in Processing. Subsequent detection filtering, imputation, normalization and PCA use matched study samples only. LM/GS may use these same rules until method-specific differences are established."),
-            shiny::p("Unprepared data: negative values become zero; d7_SPLASH standards are excluded; optional annotation, inclusive intensity cutoff, detection filtering, feature-minimum imputation, and within-method TSN follow. Prepared data bypasses feature cleanup, filtering and imputation. All-undetected features cannot be imputed and are removed in unprepared data."),
+            shiny::p("Confirm shared metadata first, then upload and review Dataset A followed by Dataset B. Processing questions appear after each peak-area upload. TXT/TSV files use tabs; CSV files use commas. Excel files have sheet selection. Matrix orientation is detected automatically, with explicit orientation and sample-ID column selection available when needed. Raw-data cleanup removes d7_SPLASH standards and all-missing features; annotation filtering or adduct cleanup follows the selected settings. All-missing exclusions are exported in removed_NA_metab_list audit tables."),
+            shiny::p("One acquired ID per method maps to each submitted sample: two acquired IDs across the pair of methods are expected. Pairing is automatic. Samples present in only one method are removed and reported. The review table shows only unmapped samples, conflicting mappings and repeated acquisitions within one method. Unmapped samples default to Remove. Metadata conflicts still require an explicit choice. Stitching and PCA controls appear after file review is complete."),
+            shiny::p("Names containing Blank or QC anywhere, without case sensitivity, are excluded even when absent from metadata. No QC correction is applied. Annotation filtering uses exact Y approval, supported suffix cleanup and largest-total signal selection across paired study acquisitions only. Detection filtering, imputation, normalization and PCA also use paired study samples only. These Stitching rules do not change Processing."),
+            shiny::p("Dataset B is always a raw, unnormalized peak-area export. Prepared-data mode and optional within-method TSN are available for Dataset A only. For raw data, negative values become zero, d7_SPLASH standards are excluded, and optional annotation, inclusive intensity cutoff, detection filtering and feature-minimum imputation follow. All-undetected features cannot be imputed and are removed. Prepared Dataset A bypasses feature cleanup, filtering and imputation."),
             shiny::p("Common handles are the exact intersection of prepared feature identities. For TBL+GS, class filtering changes the candidate handles only; all features remain in each stitched matrix. Every candidate in scope is tested independently."),
             shiny::tags$details(open = NA,
               shiny::tags$summary("1. Handle stitching: align a shared metabolite"),
@@ -235,17 +240,19 @@ stitching_ui <- function(id) {
               shiny::p("Candidate PCA retains both measurements of shared compounds so their loadings can be compared. The final export follows your overlap policy: prefer one method, keep both, or choose per compound. Keeping both gives that compound two feature columns in PCA and can increase its influence."),
               shiny::p("After overlap resolution the app fits final PCA again, so its axes and component percentages can differ from candidate diagnostics. No averaging of overlapping measurements is performed. The committed snapshot records the chosen factors, features, settings and decisions. Review handle imputation, sample exclusions, factor sizes and PCA sensitivity before interpreting the stitched matrix.")))))))
   htmltools::attachDependencies(ui, list(metlip_processing_module_dependency(),
-    htmltools::htmlDependency("metlip-stitching", "0.1.1",
+    htmltools::htmlDependency("metlip-stitching", "0.2.0",
       src = c(file = metlip_stitching_resource("www")), stylesheet = "stitching.css")))
 }
 
 stitching_server <- function(id) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
-    a <- stitch_dataset_server("a", shiny::reactive(input$shared_metadata), "TCMU", "tsn")
-    b <- stitch_dataset_server("b", shiny::reactive(input$shared_metadata), "SCFA", "none")
+    sheet <- shiny::reactive(input$shared_sheet %||% 1)
+    a <- stitch_dataset_server("a", shiny::reactive(input$shared_metadata), "TCMU", "tsn", sheet)
+    b <- stitch_dataset_server("b", shiny::reactive(input$shared_metadata), "SCFA", "none", sheet, raw_only = TRUE)
     state <- shiny::reactiveValues(review = NULL, matched = NULL, ready = NULL, prepared = NULL,
-      assessment = NULL, committed = NULL, notice = "Upload two peak-area files and sample metadata, then review inputs.")
+      metadata_confirmed = FALSE, confirmed = c(FALSE, FALSE), reviewing = 1L, revision = c(0L, 0L),
+      assessment = NULL, committed = NULL, notice = "Start by uploading and confirming the shared sample metadata.")
     clear <- function(level = "review") {
       levels <- c("review", "matched", "ready", "prepared", "assessment", "committed")
       for (key in levels[seq.int(match(level, levels), length(levels))]) state[[key]] <- NULL
@@ -254,9 +261,74 @@ stitching_server <- function(id) {
       state$notice <- conditionMessage(e); shiny::showNotification(state$notice, type = "error", duration = 10); NULL
     })
     specs <- shiny::reactive(list(a$spec(), b$spec()))
-    shiny::observeEvent(list(specs(), input$blank, input$qc), {
-      clear(); state$notice <- "Inputs changed. Review acquisitions again before processing."
-    }, ignoreInit = TRUE, priority = 100)
+    output$shared_sheet_ui <- shiny::renderUI({
+      u <- input$shared_metadata
+      if (is.null(u) || !stitch_peak_is_excel(u$name)) return(NULL)
+      tryCatch(shiny::selectInput(ns("shared_sheet"), "Metadata sheet", readxl::excel_sheets(u$datapath)),
+        error = function(e) shiny::div(class = "notice error", conditionMessage(e)))
+    })
+    output$shared_metadata_status <- shiny::renderUI({
+      if (is.null(input$shared_metadata)) return(NULL)
+      tryCatch({ m <- a$metadata(); shiny::p(paste(nrow(m), "sample metadata rows read.")) },
+        error = function(e) shiny::div(class = "notice error", conditionMessage(e)))
+    })
+    output$metadata_preview <- shiny::renderUI({
+      if (state$metadata_confirmed || is.null(input$shared_metadata)) return(NULL)
+      tryCatch({
+        m <- utils::head(a$metadata(), 5L)
+        shiny::tagList(shiny::h4("Shared metadata preview"),
+          shiny::div(class = "stitch-review-scroll", shiny::tags$table(class = "table table-striped",
+            shiny::tags$thead(shiny::tags$tr(lapply(names(m), shiny::tags$th))),
+            shiny::tags$tbody(lapply(seq_len(nrow(m)), function(i)
+              shiny::tags$tr(lapply(m[i, , drop = FALSE], function(v) shiny::tags$td(as.character(v)))))))))
+      }, error = function(e) shiny::div(class = "notice error", conditionMessage(e)))
+    })
+    output$metadata_confirmed <- function(...) state$metadata_confirmed
+    output$active_a <- function(...) state$metadata_confirmed && !state$confirmed[1]
+    output$active_b <- function(...) state$metadata_confirmed && state$confirmed[1] && !state$confirmed[2]
+    output$files_confirmed <- function(...) all(state$confirmed)
+    output$analysis_ready <- function(...) !is.null(state$ready)
+    for (key in c("metadata_confirmed", "active_a", "active_b", "files_confirmed", "analysis_ready"))
+      shiny::outputOptions(output, key, suspendWhenHidden = FALSE)
+    output$file_progress <- shiny::renderUI(shiny::p(paste(
+      if (state$metadata_confirmed) "Metadata confirmed." else "Metadata pending.",
+      if (state$confirmed[1]) "Dataset A confirmed." else "Dataset A pending.",
+      if (state$confirmed[2]) "Dataset B confirmed." else "Dataset B pending.")))
+    invalidate_file <- function(j) {
+      clear("matched")
+      state$confirmed[j:2] <- FALSE
+      if (!is.null(state$review)) {
+        r <- state$review; r[j:2] <- rep(list(NULL), length(j:2)); state$review <- r
+      }
+      state$reviewing <- j
+      state$notice <- paste("Dataset", c("A", "B")[j], "changed. Review this file again.")
+    }
+    shiny::observeEvent(list(input$shared_metadata, sheet()), {
+      clear(); state$metadata_confirmed <- FALSE; state$confirmed <- c(FALSE, FALSE)
+      state$notice <- "Shared metadata changed. Confirm metadata, then review each peak-area file again."
+    }, ignoreInit = TRUE, priority = 110)
+    shiny::observeEvent(a$spec(), invalidate_file(1L), ignoreInit = TRUE, priority = 100)
+    shiny::observeEvent(b$spec(), invalidate_file(2L), ignoreInit = TRUE, priority = 100)
+    shiny::observeEvent(input$confirm_metadata, attempt({
+      if (is.null(input$shared_metadata)) stop("Upload the shared sample metadata first.")
+      m <- a$metadata()
+      if (anyDuplicated(names(m)) || any(!nzchar(names(m)))) stop("Metadata headers must be unique and nonempty.")
+      if (ncol(m) < 2L) stop("Metadata needs acquired-ID and submitted-ID columns.")
+      state$metadata_confirmed <- TRUE
+      state$notice <- "Metadata confirmed. Upload Dataset A, then review its settings."
+    }))
+    shiny::observeEvent(input$edit_metadata, {
+      clear(); state$metadata_confirmed <- FALSE; state$confirmed <- c(FALSE, FALSE)
+      shiny::updateTabsetPanel(session, "tabs", selected = "review")
+    })
+    shiny::observeEvent(input$edit_a, { invalidate_file(1L); shiny::updateTabsetPanel(session, "tabs", selected = "review") })
+    shiny::observeEvent(input$edit_b, { invalidate_file(2L); shiny::updateTabsetPanel(session, "tabs", selected = "review") })
+    shiny::observe({
+      for (tab in c("preprocessing", "diagnostics", "pca", "results")) {
+        if (is.null(state$ready)) shiny::hideTab("tabs", tab, session = session)
+        else shiny::showTab("tabs", tab, session = session)
+      }
+    })
     shiny::observeEvent(list(input$route, input$reference, input$pre_total_confirm), {
       clear("prepared")
     }, ignoreInit = TRUE, priority = 90)
@@ -270,24 +342,23 @@ stitching_server <- function(id) {
       if ((input$route %||% "handle") == "handle") shiny::helpText(paste("Scale", s[[3L - ref]]$method, "to", s[[ref]]$method, "and combine both datasets.")) else
         shiny::helpText(paste("Apply", s[[ref]]$method, "total-sum factors to BOTH datasets. Within-method normalization is bypassed."))
     })
-    shiny::observeEvent(input$inspect, attempt({
-      clear()
+    review_file <- function(i) {
+      if (!state$metadata_confirmed) stop("Confirm shared metadata first.")
+      if (i == 2L && !state$confirmed[1]) stop("Confirm Dataset A before reviewing Dataset B.")
+      invalidate_file(i)
       s <- specs()
-      if (s[[1]]$method == s[[2]]$method) stop("Choose two distinct MS methods.")
-      if (any(vapply(s, function(z) is.null(z$metadata_upload), logical(1))))
-        stop("Upload shared or method-specific sample metadata for both datasets.")
-      if (any(vapply(s, function(z) is.null(z$peak), logical(1))))
-        stop("Upload peak-area files for both datasets.")
-      meta <- list(a$metadata(), b$metadata())
-      peak_tables <- list(a$peak_table(), b$peak_table())
-      reviews <- lapply(seq_along(s), function(i) {
+      if (i == 2L && s[[1]]$method == s[[2]]$method) stop("Choose two distinct MS methods.")
+      if (is.null(s[[i]]$peak)) stop("Upload the peak-area file for Dataset ", c("A", "B")[i], ".")
+      r <- tryCatch({
         z <- s[[i]]
+        meta <- if (i == 1L) a$metadata() else b$metadata()
+        peak_table <- if (i == 1L) a$peak_table() else b$peak_table()
         sample_key <- if (z$id_type == "MLS") z$mls_column else z$id_column
-        peak <- stitch_parse_peak_table(peak_tables[[i]], z$orientation, meta[[i]][[sample_key]],
+        peak <- stitch_parse_peak_table(peak_table, z$orientation, meta[[sample_key]],
           if (nzchar(z$peak_id_column)) z$peak_id_column else NULL)
-        r <- stitch_review_dataset(peak, meta[[i]],
+        r <- stitch_review_dataset(peak, meta,
           if (z$id_type == "MLS") z$mls_column else z$id_column, z$mls_column, z$method,
-          z$id_type, input$blank, input$qc)
+          z$id_type)
         r$spec <- z
         r$provenance <- data.frame(File_role = c("Peak area", "Metadata", if (!is.null(z$notes)) "Peak annotations"),
           Filename = c(z$peak$name, z$metadata_upload$name, z$notes$name),
@@ -299,26 +370,31 @@ stitching_server <- function(id) {
             "", if (!is.null(z$notes)) ""),
           MD5 = unname(tools::md5sum(c(z$peak$datapath, z$metadata_upload$datapath, z$notes$datapath))))
         r
-      })
-      state$review <- reviews
-      state$notice <- "Review acquisition choices. Resolve every Review entry, then apply decisions."
+      }, error = function(e) stop("Dataset ", c("A", "B")[i], " (", s[[i]]$peak$name, "): ", conditionMessage(e), call. = FALSE))
+      reviews <- state$review %||% list(NULL, NULL); reviews[i] <- list(r); state$review <- reviews
+      state$revision[i] <- state$revision[i] + 1L
+      state$reviewing <- i
+      state$notice <- paste("Dataset", c("A", "B")[i], "read. Review exceptions and confirm this file.")
       shiny::updateTabsetPanel(session, "tabs", selected = "review")
-    }))
+    }
+    shiny::observeEvent(input$review_a, attempt(review_file(1L)))
+    shiny::observeEvent(input$review_b, attempt(review_file(2L)))
     output$acquisition_review <- shiny::renderUI({
       r <- state$review
-      if (is.null(r)) return(shiny::p("Review inputs to inspect acquisitions and submitted-sample mappings."))
-      sections <- lapply(seq_along(r), function(j) {
+      if (is.null(r) || is.null(r[[state$reviewing]]) || state$confirmed[state$reviewing])
+        return(shiny::p(if (all(state$confirmed)) "Both files confirmed. Submitted samples are paired automatically across methods." else "Upload and review the current file to inspect any sample issues."))
+      sections <- lapply(state$reviewing, function(j) {
         s <- r[[j]]$samples
-        rows <- lapply(seq_len(nrow(s)), function(i) {
-          key <- paste0("decision_", j, "_", i); mapping <- paste0("mapping_", j, "_", i)
+        issues <- which(s$Role == "Study" & s$Review_issue != "Matched")
+        rows <- lapply(issues, function(i) {
+          key <- decision_key("decision", j, i); mapping <- decision_key("mapping", j, i)
           shiny::tags$tr(shiny::tags$td(s$Input_ID[i], shiny::tags$small(paste(" occurrence", s$Position[i]))),
-            shiny::tags$td(s$Role[i]), shiny::tags$td(s$Review_issue[i]), shiny::tags$td(format(s$Total_input_signal[i], digits = 5)),
-            shiny::tags$td(s$Missing_features[i]),
+            shiny::tags$td(s$Review_issue[i]),
             shiny::tags$td(shiny::selectInput(ns(mapping), NULL,
-              choices = c("Choose / unmapped" = "", stats::setNames(r[[j]]$mapping_choices[[i]], r[[j]]$mapping_choices[[i]])), selected = s$MLS[i])),
-            shiny::tags$td(shiny::selectInput(ns(key), NULL, c("Review" = "review", "Keep" = "keep", "Exclude" = "exclude"), selected = s$Decision[i])) )
+              choices = c("Unmapped" = "", stats::setNames(r[[j]]$mapping_choices[[i]], r[[j]]$mapping_choices[[i]])), selected = s$MLS[i], selectize = FALSE)),
+            shiny::tags$td(shiny::selectInput(ns(key), NULL, c("Remove" = "exclude", "Keep" = "keep", "Review" = "review"), selected = s$Decision[i], selectize = FALSE)) )
         })
-        repeated <- table(s$MLS[s$Role == "Study" & nzchar(s$MLS)])
+        repeated <- base::table(s$MLS[s$Role == "Study" & nzchar(s$MLS)])
         shiny::tagList(shiny::h4(paste(r[[j]]$method, "acquisitions")),
           shiny::p(paste(r[[j]]$peak$import$Format,
             if (nzchar(r[[j]]$peak$import$Sheet)) paste("sheet:", r[[j]]$peak$import$Sheet) else "",
@@ -328,20 +404,27 @@ stitching_server <- function(id) {
             if (length(r[[j]]$peak$import$Removed_data_rows)) paste("- removed leading marker data row", paste(r[[j]]$peak$import$Removed_data_rows, collapse = ",")) else "- no marker rows removed",
             "- N/A measurements:", r[[j]]$peak$import$Missing_measurements)),
           cards(c("Study acquisitions" = sum(s$Role == "Study"),
+            "Blanks excluded" = sum(s$Role == "Blank"), "QCs excluded" = sum(s$Role == "QC"),
             "Unmapped study IDs" = sum(s$Role == "Study" & s$Mapping == "Unmapped"),
             "Conflicting ID mappings" = sum(s$Role == "Study" & s$Mapping == "Conflicting MLA mapping"),
             "Multiple-acquisition MLS groups" = sum(repeated > 1L))),
-          shiny::div(class = "stitch-review-scroll", shiny::tags$table(class = "table table-striped",
-            shiny::tags$thead(shiny::tags$tr(lapply(c("Input ID / position", "Role", "Review status", "Input signal", "Missing", "MLS", "Decision"), shiny::tags$th))),
-            shiny::tags$tbody(rows))))
+          if (length(issues)) shiny::div(class = "stitch-review-scroll", shiny::tags$table(class = "table table-striped",
+            shiny::tags$thead(shiny::tags$tr(lapply(c("Input ID / position", "Issue", "Submitted ID", "Decision"), shiny::tags$th))),
+            shiny::tags$tbody(rows))) else shiny::p("No sample issues found."))
       })
-      shiny::tagList(sections, shiny::helpText("Keep one acquisition per method and MLS. Input signal helps review reinjections; it does not automatically choose one. QC and blanks must remain excluded."),
-        shiny::actionButton(ns("apply_review"), "2. Apply acquisition decisions", class = "btn-primary"))
+      shiny::tagList(sections, shiny::p("Unmapped samples default to Remove. Blanks and QCs are excluded automatically."),
+        shiny::actionButton(ns("apply_review"), paste("Confirm Dataset", c("A", "B")[state$reviewing],
+          if (state$reviewing == 1L) "and continue" else "and finish file review"), class = "btn-primary"))
     })
+    decision_key <- function(kind, j, i) paste(kind, j, state$revision[j], i, sep = "_")
     acquisition_signature <- shiny::reactive({
       shiny::req(state$review)
-      unlist(lapply(seq_along(state$review), function(j) unlist(lapply(seq_len(nrow(state$review[[j]]$samples)), function(i)
-        c(input[[paste0("decision_", j, "_", i)]], input[[paste0("mapping_", j, "_", i)]])))))
+      unlist(lapply(seq_along(state$review), function(j) {
+        d <- state$review[[j]]$samples %||% data.frame()
+        unlist(lapply(seq_len(nrow(d)), function(i)
+          c(input[[decision_key("decision", j, i)]] %||% d$Decision[i],
+            input[[decision_key("mapping", j, i)]] %||% d$MLS[i])))
+      }))
     })
     shiny::observeEvent(acquisition_signature(), {
       if (!is.null(state$matched) && !identical(acquisition_signature(), state$matched$signature)) {
@@ -349,34 +432,46 @@ stitching_server <- function(id) {
       }
     }, ignoreInit = TRUE, priority = 60)
     shiny::observeEvent(input$apply_review, attempt({
-      if (is.null(state$review)) stop("Review input files before applying acquisition decisions.")
+      if (is.null(state$review) || is.null(state$review[[state$reviewing]])) stop("Review this file before confirming it.")
       clear("matched")
-      r <- lapply(seq_along(state$review), function(j) {
+      j <- state$reviewing
+      if (state$confirmed[j]) stop("This file is already confirmed. Review the next file or choose Edit to change it.")
+      if (j == 2L && !state$confirmed[1]) stop("Confirm Dataset A first.")
+      r <- state$review
+      r[[j]] <- local({
         d <- state$review[[j]]$samples
-        d$Decision <- vapply(seq_len(nrow(d)), function(i) input[[paste0("decision_", j, "_", i)]] %||% "review", character(1))
-        d$MLS <- vapply(seq_len(nrow(d)), function(i) input[[paste0("mapping_", j, "_", i)]] %||% "", character(1))
+        d$Decision <- vapply(seq_len(nrow(d)), function(i) input[[decision_key("decision", j, i)]] %||% d$Decision[i], character(1))
+        d$MLS <- vapply(seq_len(nrow(d)), function(i) input[[decision_key("mapping", j, i)]] %||% d$MLS[i], character(1))
         stitch_resolve_acquisitions(state$review[[j]], d)
       })
+      state$review <- r; state$confirmed[j] <- TRUE
+      if (!all(state$confirmed)) {
+        state$notice <- "Dataset A confirmed. Upload and review Dataset B."
+        return()
+      }
       ids <- lapply(r, function(z) z$samples$MLS[z$samples$Decision == "keep"])
       shared <- intersect(ids[[1]], ids[[2]])
-      if (!length(shared)) stop("No matched MLS samples remain between methods.")
+      if (!length(shared)) {
+        state$confirmed[2] <- FALSE
+        stop("No matched MLS samples remain between methods. Check Dataset B's sample IDs and shared metadata.")
+      }
       state$matched <- list(reviews = r, ids = shared, only_a = setdiff(ids[[1]], ids[[2]]),
         only_b = setdiff(ids[[2]], ids[[1]]), metadata = stitch_metadata_review(r, shared), signature = acquisition_signature())
-      state$notice <- "Acquisition decisions applied. Confirm the matched sample set and resolve metadata conflicts."
+      if (!length(state$matched$metadata$conflicts)) finalize_samples()
+      else state$notice <- "Files confirmed. Resolve the metadata conflicts shown below."
     }))
     cards <- function(values) shiny::div(class = "metric-grid", lapply(names(values), function(label)
       shiny::div(class = "metric", shiny::strong(values[[label]]), shiny::span(label))))
     output$sample_review <- shiny::renderUI({
       m <- state$matched; if (is.null(m)) return(NULL)
-      shiny::tagList(shiny::h4("Sample matching"), cards(c("Matched MLS" = length(m$ids),
-        "Dataset A only" = length(m$only_a), "Dataset B only" = length(m$only_b))),
-        shiny::tags$details(shiny::tags$summary("View matched and unmatched sample IDs"),
-          shiny::p("Matched: ", paste(m$ids, collapse = ", ")),
-          shiny::p("A only: ", paste(m$only_a, collapse = ", ")), shiny::p("B only: ", paste(m$only_b, collapse = ", "))),
-        shiny::checkboxInput(ns("intersection"), "Use matched MLS samples; exclude samples present in only one method", FALSE))
+      shiny::tagList(shiny::p(paste(length(m$ids), "submitted samples paired across the two methods.")),
+        if (length(m$only_a) || length(m$only_b)) shiny::div(class = "notice warn",
+          "Samples without a partner in the other method were removed: ",
+          paste(c(m$only_a, m$only_b), collapse = ", ")))
     })
     output$metadata_review <- shiny::renderUI({
       m <- state$matched; if (is.null(m)) return(NULL)
+      if (!length(m$metadata$conflicts)) return(NULL)
       conflicts <- lapply(seq_along(m$metadata$conflicts), function(i) {
         z <- m$metadata$conflicts[[i]]
         shiny::selectInput(ns(paste0("conflict_", i)), paste(z$MLS, z$Field), c("Choose value" = "", stats::setNames(z$Choices, z$Choices)))
@@ -384,11 +479,10 @@ stitching_server <- function(id) {
       shiny::tagList(shiny::h4(paste("Metadata conflicts:", length(conflicts))), conflicts,
         shiny::actionButton(ns("confirm_samples"), "Confirm samples and metadata", class = "btn-primary"))
     })
-    shiny::observeEvent(input$confirm_samples, attempt({
+    finalize_samples <- function() {
       m <- state$matched
       if (is.null(m)) stop("Apply acquisition decisions before confirming samples and metadata.")
       clear("ready")
-      if ((length(m$only_a) || length(m$only_b)) && !isTRUE(input$intersection)) stop("Explicitly approve using the sample intersection.")
       values <- vapply(seq_along(m$metadata$conflicts), function(i) input[[paste0("conflict_", i)]] %||% "", character(1))
       meta <- stitch_apply_metadata(m$metadata, values)
       # Preserve instrument batch labels without hiding uploaded metadata fields.
@@ -402,18 +496,19 @@ stitching_server <- function(id) {
         }
       }
       state$ready <- c(m, list(resolved_metadata = meta$metadata, metadata_audit = meta$audit,
-        conflict_values = values, intersection_approved = isTRUE(input$intersection)))
+        conflict_values = values, intersection_approved = TRUE))
       choices <- c("None" = "", stats::setNames(setdiff(names(meta$metadata), "MLS"), setdiff(names(meta$metadata), "MLS")))
       shiny::updateSelectInput(session, "color", choices = choices, selected = "")
       shape_fields <- setdiff(names(meta$metadata), "MLS")
       shape_fields <- shape_fields[vapply(meta$metadata[shape_fields], function(z) length(unique(z[!is.na(z)])) <= 6L, logical(1))]
       shiny::updateSelectInput(session, "shape", choices = c("None" = "", stats::setNames(shape_fields, shape_fields)), selected = "")
-      state$notice <- "Samples and metadata confirmed. Preprocess the matched samples."
-    }))
+      state$notice <- "File review complete. Choose the stitching settings and preprocess the paired samples."
+    }
+    shiny::observeEvent(input$confirm_samples, attempt(finalize_samples()))
     shiny::observe({
       r <- state$ready; if (is.null(r)) return()
       values <- vapply(seq_along(r$metadata$conflicts), function(i) input[[paste0("conflict_", i)]] %||% "", character(1))
-      if (!identical(values, r$conflict_values) || !identical(isTRUE(input$intersection), r$intersection_approved)) {
+      if (!identical(values, r$conflict_values)) {
         clear("ready"); state$notice <- "Sample or metadata choices changed. Confirm them again."
       }
     }, priority = 55)

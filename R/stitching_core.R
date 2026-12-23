@@ -71,7 +71,7 @@ stitch_parse_peak_table <- function(d, orientation = "features", metadata_ids = 
 }
 
 stitch_review_dataset <- function(peak, metadata, id_column, mls_column, method,
-                                id_type = "MLA", blank = "^Blank", qc = "^QC") {
+                                id_type = "MLA", blank = "Blank", qc = "QC") {
   if (!all(c(id_column, mls_column) %in% names(metadata))) stop("Select valid metadata ID columns.")
   if (anyDuplicated(names(metadata)) || any(!nzchar(names(metadata)))) stop("Metadata headers must be unique and nonempty.")
   m <- metadata
@@ -94,7 +94,8 @@ stitch_review_dataset <- function(peak, metadata, id_column, mls_column, method,
   counts <- table(samples$MLS[samples$Role == "Study" & nzchar(samples$MLS)])
   repeated <- samples$Role == "Study" & samples$MLS %in% names(counts)[counts > 1L]
   samples$Review_issue <- ifelse(repeated, "Multiple acquisitions for MLS", samples$Mapping)
-  samples$Decision <- ifelse(samples$Role != "Study", "exclude", ifelse(repeated | !nzchar(samples$MLS), "review", "keep"))
+  samples$Decision <- ifelse(samples$Role != "Study" | samples$Mapping == "Unmapped", "exclude",
+    ifelse(repeated | samples$Mapping == "Conflicting MLA mapping", "review", "keep"))
   list(peak = peak, metadata = m, id_column = id_column, mls_column = mls_column,
     id_type = id_type, method = method, samples = samples, mapping_choices = choices)
 }
@@ -192,19 +193,14 @@ stitch_preprocess <- function(review, ids, settings, notes_path = NULL) {
         Source_position = seq_along(features), Lipid_original = features, stringsAsFactors = FALSE)
       opts <- default_settings(); opts$data_type <- "metabolomics"
       filter <- inspect_presence_notes(notes_path, basename(notes_path), source, opts)
-      # Preserve the Processing tab's signal-selection scope: matched retained
-      # study acquisitions plus QC and blanks, before control exclusion from
-      # detection filtering, imputation, normalization and PCA.
-      control_columns <- review$samples$Occurrence[review$samples$Role %in% c("QC", "Blank")]
-      control_x <- review$peak$x[retained, match(control_columns, colnames(review$peak$x)), drop = FALSE]
-      control_x[!is.na(control_x) & control_x < 0] <- 0
-      if (ncol(control_x)) colnames(control_x) <- paste0(".control_", seq_len(ncol(control_x)))
-      dat <- data.frame(Lipid = features, x, control_x, check.names = FALSE)
+      # Stitching excludes controls throughout preprocessing; Processing keeps
+      # its own control-sample scope unchanged.
+      dat <- data.frame(Lipid = features, x, check.names = FALSE)
       selected <- select_presence_signals(dat, source, filter)
       features <- selected$data$Lipid
       x <- as.matrix(selected$data[, seq_len(length(ids)) + 1L, drop = FALSE]); storage.mode(x) <- "double"
       feature_audit <- selected$audit
-      note("TCM annotation approval and signal selection", "Exact Y approval; existing suffix cleanup; largest total across matched study, QC and blank acquisitions")
+      note("TCM annotation approval and signal selection", "Exact Y approval; existing suffix cleanup; largest total across matched study acquisitions only")
     }
     # Like the supplied cleanup function and Processing, remove all-missing
     # rows before shared adduct cleanup. Zero remains a measured value here.

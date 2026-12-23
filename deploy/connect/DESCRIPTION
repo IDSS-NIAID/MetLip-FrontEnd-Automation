@@ -1,6 +1,6 @@
 Type: Project
 Title: MetLip Connect deployment environment
-Version: 2.7.0
+Version: 2.8.0
 Depends: R (>= 4.4)
 Imports:
     MetLipAutomation,

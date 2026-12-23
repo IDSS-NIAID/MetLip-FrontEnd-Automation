@@ -1,12 +1,12 @@
-﻿# Merge and Connect deployment: 2.7.0
+# Merge and Connect deployment: 2.8.0
 
-The package and deployment environment target **2.7.0**, including all four
+The package and deployment environment target **2.8.0**, including all four
 Shiny tabs. MetLip Processing keeps its independent v2.6.0 component label.
 This document describes release preparation; no merge or deployment is implied.
 
 `renv.lock` and `DEPENDENCIES.csv` are historical 2.6.0 records from an earlier
 local candidate. That lock references a local archive that is not shipped here
-and records R 4.6.1. Do not restore it as the 2.7.0 release environment or change
+and records R 4.6.1. Do not restore it as the 2.8.0 release environment or change
 its version fields to imply validation. Regenerate both files from the exact
 installation validated for this release. The old `integration/phase*` workspace
 and its evidence are not present in this checkout.
@@ -16,7 +16,14 @@ helper and report templates. `app.R` sets the 100 MiB upload limit and calls
 `MetLipAutomation::load_MetLip_FrontEnd()`. This folder is excluded from package
 builds. Its helper scripts validate dependency versions and GitHub provenance.
 
-## Local validation status (2026-12-22)
+## Local validation status (2026-12-23)
+
+Version 2.8.0 introduces sequential shared-metadata, Dataset A and Dataset B
+review. The Stitching suites passed 243 checks under R 4.6.2 with no failures,
+warnings or skips, covering review gates, tab-separated uploads, automatic
+cross-method pairing, control/unmapped exclusions, metadata conflicts and
+downstream invalidation. The 2.7.1 `base::table()` rendering fix is retained.
+Full package, browser acceptance and deployment validation remain pending.
 
 R 4.6.2 is installed and all declared Imports are available. Stitching tests
 passed without skips. Temporary Processing provenance and source-encoding edits
@@ -25,7 +32,7 @@ all six affected Processing files match their original committed contents.
 Previous package-check results therefore do not describe the final release tree.
 Re-run release validation before deployment. Processing retains its existing
 v2.6.0 result provenance; two existing assertions expecting the package version
-will report a mismatch with package version 2.7.0. The non-ASCII source warning
+will report a mismatch with package version 2.8.0. The non-ASCII source warning
 may also recur. No Processing behavior or tests were changed to suppress these
 findings. The Stitching `tail()` namespace correction is retained.
 
@@ -67,7 +74,7 @@ remotes::install_deps(dependencies = TRUE, upgrade = "never")
 devtools::test()
 rcmdcheck::rcmdcheck(args = "--as-cran", error_on = "warning")
 devtools::install(dependencies = FALSE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.7.0")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.8.0")
 options(shiny.maxRequestSize = 100 * 1024^2)
 MetLipAutomation::load_MetLip_FrontEnd()
 ```
@@ -106,7 +113,7 @@ install.packages(c("renv", "remotes", "rsconnect", "quarto", "knitr",
 remotes::install_github(
   paste0("IDSS-NIAID/MetLip-FrontEnd-Automation@", sha),
   lib = release_lib, dependencies = TRUE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.7.0")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.8.0")
 stopifnot(identical(packageDescription("MetLipAutomation")$RemoteSha, sha))
 ```
 
@@ -164,18 +171,20 @@ restore the previous production bundle and investigate before promotion.
 
 ## Acceptance checklist
 
-- Confirm all four tabs load from the installed 2.7.0 package, including the
+- Confirm all four tabs load from the installed 2.8.0 package, including the
   Stitching version badge and installed CSS/report resources.
 - TAS and Sequence: confirm sample retrieval and confirmation in the designated
   test workflow, upload an acquired-samples workbook, assign matrices and export
   plate metadata, sequence ZIP and injection order with QC/blank rows.
 - Processing: exercise raw adduct stripping, raw-data processing, prepared-data
   loading, normalization/scaling, PCA, plot downloads and a styled HTML report.
-- Stitching: exercise both orientations, shared and method-specific metadata,
-  duplicate/missing acquisition decisions, unmatched samples and metadata
-  conflicts; verify changes invalidate downstream results.
-- Stitching: run handle and reference-total routes, preprocessing and prepared
-  mode, overlap decisions, final PCA and commit. Open CSV, editable QMD, HTML and
+- Stitching: confirm shared metadata, then review and confirm Dataset A and
+  Dataset B individually. Verify TXT/TSV tab parsing and CSV comma parsing,
+  exception-only decisions, automatic Blank/QC and unmapped exclusions,
+  automatic cross-method submitted-ID pairing, metadata conflicts and hidden
+  stitching/PCA controls before review. Verify edits invalidate downstream results.
+- Stitching: run handle and reference-total routes, raw preprocessing for B and
+  optional prepared mode for A, overlap decisions, final PCA and commit. Open CSV, editable QMD, HTML and
   report bundle exports; render the standalone QMD and exercise the bundle replay.
 - Run two independent sessions; confirm uploads, decisions and results remain
   separate. Check temporary cleanup and representative memory/CPU usage, worker

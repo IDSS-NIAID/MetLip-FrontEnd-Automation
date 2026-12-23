@@ -1,5 +1,9 @@
 # Stitching adapters reuse Processing's checked text reader and cleanup helpers.
 # File format selects the reader; it does not select biological cleanup rules.
+stitch_upload_delimiter <- function(name) {
+  if (tolower(tools::file_ext(name)) %in% c("txt", "tsv")) "\t" else ","
+}
+
 stitch_peak_is_excel <- function(name) {
   tolower(tools::file_ext(name)) %in% c("xlsx", "xls")
 }

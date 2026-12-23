@@ -1,7 +1,7 @@
-.metlip-stitching .stitch-review-scroll {overflow:auto;max-height:32rem;margin-bottom:20px;}
+.metlip-stitching .stitch-review-scroll {overflow-x:auto;margin-bottom:20px;}
 .metlip-stitching .stitch-review-scroll td {vertical-align:middle;min-width:100px;}
 .metlip-stitching .stitch-review-scroll .shiny-input-container {margin-bottom:0;min-width:145px;}
-.metlip-stitching .stitch-review-scroll thead {position:sticky;top:0;background:white;z-index:1;}
+.metlip-stitching .stitch-review-scroll thead {position:static;background:white;}
 .metlip-stitching .stitch-optimal {border:1px solid #cfe6ea;border-left:5px solid #176d80;background:#edf6f8;border-radius:8px;padding:16px 20px;margin-bottom:20px;}
 .metlip-stitching .stitch-optimal h3 {font-size:20px;margin:0 0 12px;color:#176d80;}
 .metlip-stitching .well details {border-top:1px solid #dce5ec;padding-top:14px;}

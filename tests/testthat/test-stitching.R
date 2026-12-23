@@ -89,7 +89,7 @@ test_that("reference total factors are transferred once to BOTH methods", {
   expect_error(stitch_reference_total(a, b), "positive")
 })
 
-test_that("TCM signal selection retains the Processing control-sample scope", {
+test_that("Stitching signal selection excludes controls throughout preprocessing", {
   r <- stitch_test_review()
   r$peak$features[1:2] <- c("Lactate_1", "Lactate_2")
   r$peak$x[1, ] <- 20000; r$peak$x[2, ] <- 30000
@@ -100,7 +100,7 @@ test_that("TCM signal selection retains the Processing control-sample scope", {
   notes <- tempfile(fileext = ".csv"); on.exit(unlink(notes))
   utils::write.csv(data.frame(Metabolite = r$peak$features, Present = "Y"), notes, row.names = FALSE)
   p <- stitch_preprocess(r, paste0("MLS_", 1:6), list(annotation = TRUE), notes)
-  expect_equal(unname(p$x["Lactate", ]), rep(20000, 6))
+  expect_equal(unname(p$x["Lactate", ]), rep(30000, 6))
   expect_equal(ncol(p$x), 6)
 })
 
@@ -215,18 +215,14 @@ test_that("parent stitching module gates review and invalidates committed snapsh
       `a-normalization` = "none", `b-normalization` = "none", blank = "^Blank", qc = "^QC",
       reference = "A", route = "total", pre_total_confirm = TRUE, transform = "none", scaling = "unit",
       overlap = "B", color = "", shape = "", pc_x = "PC1", pc_y = "PC2", title = "Test", author = "", rationale = "Reviewed")
-    session$setInputs(inspect = 1)
+    session$setInputs(confirm_metadata = 1)
+    session$setInputs(review_a = 1)
+    session$setInputs(apply_review = 1)
+    session$setInputs(review_b = 1)
     expect_length(state$review, 2)
     expect_null(state$ready)
-    choices <- list()
-    for (j in 1:2) for (i in 1:6) {
-      choices[[paste0("decision_", j, "_", i)]] <- "keep"
-      choices[[paste0("mapping_", j, "_", i)]] <- paste0("MLS_", i)
-    }
-    do.call(session$setInputs, choices)
-    session$setInputs(apply_review = 1)
+    session$setInputs(apply_review = 2)
     expect_length(state$matched$ids, 6)
-    session$setInputs(intersection = FALSE, confirm_samples = 1)
     expect_false(is.null(state$ready))
     session$setInputs(prepare = 1)
     expect_length(state$prepared, 2)
@@ -238,13 +234,13 @@ test_that("parent stitching module gates review and invalidates committed snapsh
     session$setInputs(overlap = "both")
     expect_null(state$committed)
     expect_false(is.null(state$assessment))
-    session$setInputs(decision_1_1 = "exclude")
+    session$setInputs(edit_a = 1)
     expect_null(state$ready)
     expect_null(state$assessment)
   })
 })
 
-test_that("dataset Shiny module reads shared metadata and method-specific overrides", {
+test_that("dataset Shiny module uses only shared metadata", {
   path <- tempfile(fileext = ".csv"); other <- tempfile(fileext = ".csv")
   on.exit(unlink(c(path, other)))
   utils::write.csv(data.frame(Acquired_ID = c("A1", "A2"), Submitted_ID = c("S1", "S2")), path, row.names = FALSE)
@@ -256,10 +252,16 @@ test_that("dataset Shiny module reads shared metadata and method-specific overri
     expect_equal(nrow(metadata()), 2)
     expect_equal(spec()$method, "SCFA")
     session$setInputs(metadata = list(name = "method.csv", datapath = other))
+    expect_equal(nrow(metadata()), 2)
+    shared(list(name = "other.csv", datapath = other))
+    session$flushReact()
     expect_equal(metadata()$Acquired_ID, "B1")
     session$setInputs(id_column = "Acquired_ID", mls_column = "Submitted_ID", intensity = FALSE,
       missing_filter = FALSE, prepared = TRUE)
     expect_true(spec()$settings$prepared)
     expect_false(spec()$settings$intensity)
+    expect_false(output$peak_uploaded)
+    session$setInputs(peak = list(name = "peak.txt", datapath = other))
+    expect_true(output$peak_uploaded)
   })
 })
