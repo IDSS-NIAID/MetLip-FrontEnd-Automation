@@ -1,12 +1,12 @@
-# Merge and Connect deployment: 2.8.2
+# Merge and Connect deployment: 2.10.3
 
-The package and deployment environment target **2.8.2**, including all four
+The package and deployment environment target **2.10.3**, including all four
 Shiny tabs. MetLip Processing keeps its independent v2.6.0 component label.
 This document describes release preparation; no merge or deployment is implied.
 
 `renv.lock` and `DEPENDENCIES.csv` are historical 2.6.0 records from an earlier
 local candidate. That lock references a local archive that is not shipped here
-and records R 4.6.1. Do not restore it as the 2.8.2 release environment or change
+and records R 4.6.1. Do not restore it as the 2.10.3 release environment or change
 its version fields to imply validation. Regenerate both files from the exact
 installation validated for this release. The old `integration/phase*` workspace
 and its evidence are not present in this checkout.
@@ -17,6 +17,98 @@ helper and report templates. `app.R` sets the 100 MiB upload limit and calls
 builds. Its helper scripts validate dependency versions and GitHub provenance.
 
 ## Local validation status (2026-12-23)
+
+Version 2.10.3 updates the Stitching workspace introduction and reduces PCA
+variance bar width from 0.9 to 0.45 in the 2D view and shared report figures.
+All 117 PCA-view and Stitching workflow checks passed with no failures, test
+warnings or skips.
+
+Version 2.10.2 shortens the Sample review and preprocessing methods to explain
+alignment by submitted sample ID and the preprocessing steps. Import-format,
+review-interface and audit implementation details are omitted from that section.
+The analysis and other methods sections are unchanged. The 82 Stitching workflow checks passed with no failures, test warnings or skips.
+
+Version 2.10.1 disables the preprocessing button in example mode. Assessment
+reprepares retained example inputs when route/reference settings change.
+Assessment displays omit diagnostic count columns, show scores to three decimals
+and use shorter plot labels without captions; exports retain full numerical data.
+PCA pairs use a CSS ion animation on an infinity path during initial rendering
+and recalculation, with a static indicator for reduced-motion preferences.
+All 443 Stitching checks passed under R 4.6.2 with no failures, test warnings
+or skips, including example/manual controls, route changes, score display,
+loader markup and full-detail exports. Live browser verification of the
+animation remains pending.
+
+Version 2.10.0 adds GGally PCA pairs, Plotly 3D PCA and 2D PCA tabs, each with
+ranked-handle subtabs for up to three usable assessed fits. Loading colors are
+dodgerblue/goldenrod by method. Component choices and visualizations require
+at least 5% contribution per PC; insufficient-dimensional views explain the
+limitation. Complete models and the existing ranking calculations are retained.
+`GGally` and `plotly` are now declared runtime dependencies; regenerate the
+deployment dependency closure/lockfile for this release. Processing is unchanged.
+All 430 Stitching checks passed under R 4.6.2 with no failures, warnings or skips.
+Validation used GGally 2.5.0 and plotly 4.12.1 and covered ranked selection,
+per-handle PC choices, the exact 5% boundary, insufficient-dimensional states,
+method palettes, report exports and interactive widget construction. Actual
+example scores/loading pairs and 2D loadings were rendered and visually checked.
+The 2.10.0 source package was built/installed in an isolated workspace library;
+the installed namespace loaded the example and built GGally/Plotly views.
+Live browser interaction remains pending because the browser access host was
+unavailable. Full package-check and deployment acceptance remain pending.
+
+Version 2.9.2 moves the example controls into a section below Author. The
+publication button is visible only while example mode is active. Incomplete
+progress cards use empty squares and completed stages keep check marks.
+Rendered section placement, conditional link visibility and square/check states
+were verified; the scoped example and workflow regression tests passed.
+
+Version 2.9.1 adds **See corresponding publication** directly below the example
+button. It opens the supplied DOI publication in a new tab; no example-loading
+or processing behavior changes.
+The rendered URL/new-tab attributes and scoped Stitching workflow tests passed.
+
+Version 2.9.0 adds the **Use example data** button. It loads and preprocesses
+bundled shared metadata, TCMU peak areas/annotations and SCFA peak areas/annotations,
+then opens stitching without manual file review. TCMU is the reference with
+annotation filtering, a 10,000 cutoff, 50% detection, 20%-minimum imputation and
+initial handle-route TSN. SCFA uses annotation filtering, detection/imputation,
+no intensity cutoff and no within-method normalization. The example has 81
+paired samples, 191/37 retained metabolites and 7 shared handle candidates.
+**Use own files** returns to manual review. No OneDrive or network access is needed.
+The 2.9.0 source package was built and installed into an isolated workspace
+library. All five input files, the preset and example documentation were verified
+in the archive, and the installed namespace successfully loaded/preprocessed the
+example. Stitching regression coverage includes direct example entry, both
+stitching routes, final export snapshots, route synchronization on reload and
+returning to manual uploads. All 389 Stitching checks passed under R 4.6.2 with
+no failures, warnings or skips. Full package-check and live browser/deployment
+acceptance remain pending.
+
+Version 2.8.4 uses unnumbered icon progress cards with completed check marks,
+preserves viewer position during file browsing/upload updates, and retains
+explicit review/confirmation scrolling. Orientation detection accepts optional
+Sample Type rows in feature-row exports, prioritizing metadata IDs and annotation
+placement over ambiguous headers. The preprocessing bar plot is removed.
+Agreement points are larger, with deterministic display coordinates and native
+hover cards for metabolite/handle names and all three agreement components.
+All 331 Stitching checks passed under R 4.6.2 with no failures, warnings or
+skips, including optional Sample Type rows across CSV/TXT/Excel, exact plotted
+hover targets, and standard/high-DPI hover geometry. A JavaScript harness passed
+13 browse/review assertions, including native file-dialog focus, upload flushes,
+deliberate navigation and late review responses during browsing. Full package,
+live browser acceptance and deployment checks remain pending.
+
+Version 2.8.3 removes the peak-area import dimension summary, adds completion
+cards and a current-step indicator, and returns the viewer to the page top after
+file review and confirmation. Annotation-filtered raw data now removes stacked
+signal/polarity suffixes before selecting the approved signal with the largest
+paired-study total; ties retain original input order. Original and cleaned
+identifiers and selection decisions are retained in the feature audit.
+All 285 Stitching checks passed under R 4.6.2 with no failures, warnings or
+skips. JavaScript handler checks covered focus, scrolling to the page top and
+missing-container handling. Live browser layout/scroll verification remains
+pending because the browser access host was unavailable; full package and
+deployment checks have not been rerun.
 
 Version 2.8.2 retains acquired sample names in method-prefixed metadata columns
 and excludes those names from shared-sample conflict checks. Regression coverage
@@ -47,7 +139,7 @@ all six affected Processing files match their original committed contents.
 Previous package-check results therefore do not describe the final release tree.
 Re-run release validation before deployment. Processing retains its existing
 v2.6.0 result provenance; two existing assertions expecting the package version
-will report a mismatch with package version 2.8.2. The non-ASCII source warning
+will report a mismatch with package version 2.10.3. The non-ASCII source warning
 may also recur. No Processing behavior or tests were changed to suppress these
 findings. The Stitching `tail()` namespace correction is retained.
 
@@ -89,7 +181,7 @@ remotes::install_deps(dependencies = TRUE, upgrade = "never")
 devtools::test()
 rcmdcheck::rcmdcheck(args = "--as-cran", error_on = "warning")
 devtools::install(dependencies = FALSE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.8.2")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.10.3")
 options(shiny.maxRequestSize = 100 * 1024^2)
 MetLipAutomation::load_MetLip_FrontEnd()
 ```
@@ -128,7 +220,7 @@ install.packages(c("renv", "remotes", "rsconnect", "quarto", "knitr",
 remotes::install_github(
   paste0("IDSS-NIAID/MetLip-FrontEnd-Automation@", sha),
   lib = release_lib, dependencies = TRUE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.8.2")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.10.3")
 stopifnot(identical(packageDescription("MetLipAutomation")$RemoteSha, sha))
 ```
 
@@ -186,7 +278,7 @@ restore the previous production bundle and investigate before promotion.
 
 ## Acceptance checklist
 
-- Confirm all four tabs load from the installed 2.8.2 package, including the
+- Confirm all four tabs load from the installed 2.10.3 package, including the
   Stitching version badge and installed CSS/report resources.
 - TAS and Sequence: confirm sample retrieval and confirmation in the designated
   test workflow, upload an acquired-samples workbook, assign matrices and export

@@ -176,6 +176,34 @@ stitch_feature_class <- function(features) {
   trimws(sub("[[:space:](].*$", "", features))
 }
 
+stitch_metabolite_names <- function(identifiers) {
+  # Approval still matches original identifiers; cleanup only groups approved
+  # signals. Repeated trailing tokens cover names such as Acetyl-CoA_1_neg.
+  sub("(_(1|2|3|pos|neg|1pos|1neg))+$", "", identifiers)
+}
+
+stitch_select_presence_signals <- function(dat, source, presence_filter) {
+  audit <- source
+  approved <- source$Lipid_original %in% presence_filter$approved_identifiers
+  if (!any(approved)) stop("Peak-picking notes retain no nonstandard analysis features.")
+  audit$Lipid <- NA_character_
+  audit$Lipid[approved] <- stitch_metabolite_names(source$Lipid_original[approved])
+  if (any(trimws(audit$Lipid[approved]) == "")) stop("Peak-picking suffix removal produced an empty metabolite name.")
+  totals <- rowSums(as.matrix(dat[approved, -1L, drop = FALSE]), na.rm = TRUE)
+  if (any(!is.finite(totals))) stop("A peak-picking signal total exceeds the finite numeric range.")
+  audit$Signal_total <- NA_real_
+  audit$Signal_total[approved] <- totals
+  audit$Decision <- ifelse(approved, "duplicate_discarded", "not_approved")
+  rows <- which(approved)
+  ranked <- rows[order(-totals, source$Source_feature_index[rows])]
+  winners <- sort(ranked[!duplicated(audit$Lipid[ranked])])
+  audit$Decision[winners] <- "retained"
+  kept <- dat[winners, , drop = FALSE]
+  kept$Lipid <- audit$Lipid[winners]
+  rownames(audit) <- NULL
+  list(data = kept, audit = audit)
+}
+
 stitch_preprocess <- function(review, ids, settings, notes_path = NULL) {
   s <- stitch_validate_settings(settings)
   kept <- review$samples[review$samples$Decision == "keep", , drop = FALSE]
@@ -208,11 +236,11 @@ stitch_preprocess <- function(review, ids, settings, notes_path = NULL) {
       # Stitching excludes controls throughout preprocessing; Processing keeps
       # its own control-sample scope unchanged.
       dat <- data.frame(Lipid = features, x, check.names = FALSE)
-      selected <- select_presence_signals(dat, source, filter)
+      selected <- stitch_select_presence_signals(dat, source, filter)
       features <- selected$data$Lipid
       x <- as.matrix(selected$data[, seq_len(length(ids)) + 1L, drop = FALSE]); storage.mode(x) <- "double"
       feature_audit <- selected$audit
-      note("TCM annotation approval and signal selection", "Exact Y approval; existing suffix cleanup; largest total across matched study acquisitions only")
+      note("TCM annotation approval and signal selection", "Exact Y approval; trailing signal/polarity suffixes removed; largest total across matched study acquisitions only; ties keep the first input signal")
     }
     # Like the supplied cleanup function and Processing, remove all-missing
     # rows before shared adduct cleanup. Zero remains a measured value here.
@@ -396,17 +424,29 @@ stitch_finalize <- function(data, shared, overlap = "B", overrides = NULL) {
   out
 }
 
+stitch_agreement_points <- function(assessment) {
+  ev <- assessment$evidence
+  handles <- rev(assessment$ranking$Handle[assessment$ranking$Handle %in% ev$Handle])
+  ev$Handle_axis <- match(ev$Handle, handles)
+  ev$Plot_x <- ev$Agreement_score
+  # Deterministic display-only jitter keeps native hover hit-testing aligned
+  # with both the on-screen plot and static report figures, without RNG changes.
+  ev$Plot_y <- ev$Handle_axis + ((seq_len(nrow(ev)) * .61803398875) %% 1 - .5) * .26
+  ev[is.finite(ev$Plot_x) & is.finite(ev$Plot_y), , drop = FALSE]
+}
+
 stitch_diagnostic_plots <- function(assessment, selected = "") {
   if (assessment$route != "handle") return(list())
   r <- assessment$ranking; ev <- assessment$evidence
   plots <- list()
   if (nrow(ev)) {
-    ev$Handle <- factor(ev$Handle, levels = rev(r$Handle))
-    plots$agreement <- ggplot2::ggplot(ev, ggplot2::aes(x = .data$Handle, y = .data$Agreement_score)) +
-      ggplot2::geom_boxplot(outlier.shape = NA, fill = "#edf6f8", colour = "#176d80") +
-      ggplot2::geom_jitter(width = .13, height = 0, alpha = .55, colour = "#176d80") +
-      ggplot2::coord_flip() + ggplot2::theme_minimal() +
-      ggplot2::labs(x = NULL, y = "Agreement score (lower is better)", title = "Agreement across shared metabolites")
+    points <- stitch_agreement_points(assessment)
+    handles <- rev(r$Handle[r$Handle %in% points$Handle])
+    plots$agreement <- ggplot2::ggplot(points, ggplot2::aes(x = .data$Plot_x, y = .data$Handle_axis, group = .data$Handle)) +
+      ggplot2::geom_boxplot(orientation = "y", width = .6, outlier.shape = NA, fill = "#edf6f8", colour = "#176d80") +
+      ggplot2::geom_point(ggplot2::aes(y = .data$Plot_y), size = 3.4, alpha = .72, colour = "#176d80") +
+      ggplot2::scale_y_continuous(breaks = seq_along(handles), labels = handles) + ggplot2::theme_minimal() +
+      ggplot2::labs(y = NULL, x = "Agreement score", title = "Agreement across shared metabolites")
   }
   r <- r[is.finite(r$Overall_score), , drop = FALSE]
   if (nrow(r)) {
@@ -416,14 +456,23 @@ stitch_diagnostic_plots <- function(assessment, selected = "") {
     plots$ranking <- ggplot2::ggplot(r, ggplot2::aes(x = .data$Overall_score, y = .data$Handle, colour = .data$Choice)) +
       ggplot2::geom_point(size = 3) + ggplot2::theme_minimal() +
       ggplot2::scale_colour_manual(values = c(Optimal = "#176d80", `Manual selection` = "#b07a16", Other = "#9aa9b6")) +
-      ggplot2::labs(x = "Overall score (lower is better)", y = NULL, colour = NULL, title = "Handle ranking",
-        caption = "Overall score = mean agreement + 1.5 x SD; selected handle excluded from its own agreement assessment.")
+      ggplot2::labs(x = "Overall score", y = NULL, colour = NULL, title = "Handle ranking")
   }
   plots
 }
 
-stitch_pca_plots <- function(pca, metadata, color = "", shape = "", axes = c("PC1", "PC2")) {
+stitch_pca_scree <- function(pca) {
+  pcs <- stitch_visual_pcs(pca)
+  d <- data.frame(PC = factor(pcs, levels = pcs), Percent = pca$variance[match(pcs, colnames(pca$model$x))])
+  ggplot2::ggplot(d, ggplot2::aes(x = .data$PC, y = .data$Percent)) +
+    ggplot2::geom_col(fill = "#176d80", width = 0.45) + ggplot2::theme_minimal() +
+    ggplot2::labs(title = "PCA components explaining at least 5%", y = "Contribution (%)")
+}
+
+stitch_pca_plots <- function(pca, metadata, color = "", shape = "", axes = NULL) {
   if (!is.null(pca$error)) return(list())
+  axes <- stitch_pca_axes(pca, axes)
+  if (length(axes) < 2L) return(list(scree = stitch_pca_scree(pca)))
   pcs <- colnames(pca$model$x)
   if (length(axes) != 2L || !all(axes %in% pcs) || axes[1] == axes[2]) stop("Choose two different available PCs.")
   if (!all(c(color, shape)[nzchar(c(color, shape))] %in% names(metadata))) stop("Choose available metadata fields.")
@@ -448,8 +497,8 @@ stitch_pca_plots <- function(pca, metadata, color = "", shape = "", axes = c("PC
   if (nzchar(shape)) scores <- scores + ggplot2::labs(shape = shape)
   l <- data.frame(pca$features, pca$model$rotation, check.names = FALSE)
   loadings <- ggplot2::ggplot(l, ggplot2::aes(x = .data[[axes[1]]], y = .data[[axes[2]]], colour = .data$Method)) +
-    ggplot2::geom_point(alpha = .7) + ggplot2::theme_minimal() + ggplot2::labs(title = "PCA loadings")
-  scree <- ggplot2::ggplot(data.frame(PC = seq_along(pca$variance), Percent = pca$variance), ggplot2::aes(x = .data$PC, y = .data$Percent)) +
-    ggplot2::geom_col(fill = "#176d80") + ggplot2::theme_minimal() + ggplot2::labs(title = "PCA component contributions", y = "Contribution (%)")
-  list(scores = scores, loadings = loadings, scree = scree)
+    ggplot2::geom_point(alpha = .8, size = 2.3) + ggplot2::theme_minimal() +
+    ggplot2::scale_colour_manual(values = stitch_loading_palette(pca)) +
+    ggplot2::labs(x = label(axes[1]), y = label(axes[2]), title = "PCA loadings")
+  list(scores = scores, loadings = loadings, scree = stitch_pca_scree(pca))
 }

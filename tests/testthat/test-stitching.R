@@ -94,6 +94,33 @@ test_that("TCM annotation approval and signal selection precede filtering", {
   expect_equal(sum(p$imputed["A", ]), 3)
 })
 
+test_that("annotation names lose stacked suffixes before highest-total signal selection", {
+  r <- stitch_test_review()
+  r$peak$features <- c("Malate_2", "Malate_1_neg", "5-Oxoproline_neg", "Acetyl-CoA_1_neg",
+    "Acetyl-CoA_2_pos", "Rejected_1_neg", "Tie_1_neg", "Tie_2_pos")
+  for (i in seq_len(8)) r$peak$x[i, ] <- c(20000, 30000, 22000, 40000, 35000, 1e6, 25000, 25000)[i]
+  path <- tempfile(fileext = ".csv"); on.exit(unlink(path))
+  utils::write.csv(data.frame(Metabolite = r$peak$features,
+    Present = c(rep("Y", 5), "y", "Y", "Y")), path, row.names = FALSE)
+  p <- stitch_preprocess(r, paste0("MLS_", 1:6),
+    list(annotation = TRUE, intensity = FALSE, missing_filter = FALSE, impute = FALSE), path)
+  expect_identical(rownames(p$x), c("Malate", "5-Oxoproline", "Acetyl-CoA", "Tie"))
+  expect_equal(unname(p$x[, 1]), c(30000, 22000, 40000, 25000))
+  expect_identical(p$feature_audit$Lipid_original, r$peak$features)
+  expect_identical(p$feature_audit$Decision,
+    c("duplicate_discarded", "retained", "retained", "retained", "duplicate_discarded",
+      "not_approved", "retained", "duplicate_discarded"))
+  expect_equal(p$feature_audit$Signal_total[c(2, 4)], c(180000, 240000))
+  expect_identical(stitch_metabolite_names(c("Malate_2", "5-Oxoproline_neg", "Acetyl-CoA_1_neg",
+    "X_1pos", "Y_1neg", "Glucose_6_phosphate")),
+    c("Malate", "5-Oxoproline", "Acetyl-CoA", "X", "Y", "Glucose_6_phosphate"))
+  # The shared Processing name cleaner keeps its existing behavior.
+  expect_identical(tcm_metabolite_names("Acetyl-CoA_1_neg"), "Acetyl-CoA_1_neg")
+  r$peak$features[1] <- "_neg"
+  utils::write.csv(data.frame(Metabolite = "_neg", Present = "Y"), path, row.names = FALSE)
+  expect_error(stitch_preprocess(r, paste0("MLS_", 1:6), list(annotation = TRUE), path), "empty metabolite name")
+})
+
 test_that("reference total factors are transferred once to BOTH methods", {
   a <- stitch_test_prepared("TBL"); b <- stitch_test_prepared("LM", .07)
   out <- stitch_reference_total(a, b)
@@ -170,6 +197,7 @@ test_that("overlap resolution uses all overlaps even with a class scope", {
 
 test_that("metadata-free PCA coloring stays uniform and constants remain exported", {
   a <- stitch_test_prepared(); b <- stitch_test_prepared("SCFA", .2)
+  a$x <- a$x + outer(seq_len(nrow(a$x)), seq_len(ncol(a$x)), function(i, j) 1e5 * sin(i * j))
   a$x[1, ] <- 100
   d <- stitch_bind(a, b, rep(1, 6)); p <- stitch_fit_pca(d)
   expect_equal(nrow(p$excluded), 1)
@@ -283,7 +311,8 @@ test_that("dataset Shiny module uses only shared metadata", {
     expect_true(spec()$settings$prepared)
     expect_false(spec()$settings$intensity)
     expect_false(output$peak_uploaded)
-    session$setInputs(peak = list(name = "peak.txt", datapath = other))
+    session$setInputs(peak = list(name = "peak.csv", datapath = other))
     expect_true(output$peak_uploaded)
+    expect_null(output$import_error)
   })
 })

@@ -2,7 +2,7 @@
 ^\.Rproj\.user$
 
 ^LICENSE\.md$
-README*
+^README\.md$
 scripts/
 RShiny/
 assets/

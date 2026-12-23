@@ -12,3 +12,4 @@ tests/testthat/testthat-problems.rds
 *.csv
 !deploy/connect/DEPENDENCIES.csv
 !inst/processing/fish_palette_names.csv
+!inst/stitching/example_data/*.csv

@@ -107,8 +107,18 @@ stitch_peak_layout <- function(d, orientation, metadata_ids = NULL, sample_colum
   ids <- trimws(as.character(metadata_ids))
   ids <- ids[!is.na(ids) & !ids %in% c("", "NA", "N/A")]
   if (orientation == "auto") {
-    row_evidence <- length(sample_columns) == 1L || any(trimws(d[[sample_index]]) %in% ids)
-    column_evidence <- labels[1L] %in% feature_headers || any(trimws(names(d)[-1L]) %in% ids)
+    row_ids <- any(trimws(d[[sample_index]]) %in% ids)
+    column_ids <- any(trimws(names(d)[-1L]) %in% ids)
+    annotation_rows <- any(normalize_label(d[[1L]]) %in% c("sampletype", "batch"))
+    annotation_columns <- any(labels[-1L] %in% c("sampletype", "batch"))
+    # SciexOS can label a feature axis "Sample Name". Prefer actual sample-ID
+    # matches, then annotation placement, over that ambiguous header label.
+    if (xor(row_ids, column_ids))
+      return(list(orientation = if (row_ids) "samples" else "features", sample_index = sample_index))
+    if (xor(annotation_rows, annotation_columns))
+      return(list(orientation = if (annotation_rows) "features" else "samples", sample_index = sample_index))
+    row_evidence <- length(sample_columns) == 1L || row_ids
+    column_evidence <- labels[1L] %in% feature_headers || column_ids
     if (row_evidence == column_evidence)
       stop("Cannot determine one peak-area orientation. Select Features in rows or Samples in rows explicitly; check the sample-ID column and metadata IDs.")
     orientation <- if (row_evidence) "samples" else "features"

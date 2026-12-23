@@ -44,13 +44,15 @@ show_table(snapshot$summary)
 
 Acquisition choices were applied before MLS grouping, preprocessing and total calculation. Only reviewed matched study samples enter the stitched matrices. QC and blank acquisitions are listed in the review export and excluded from this study workflow. Metadata conflicts and sample exclusions are recorded below.
 
-Unprepared inputs use the selected annotation approval, intensity threshold, detection filter and feature-minimum imputation. TCM annotation handling retains exact Y approval, supported suffix cleanup, and largest-total signal selection across matched retained study acquisitions plus QC and blanks. Subsequent filtering and normalization use matched study samples only. Prepared inputs bypass filtering and imputation.
+Unprepared inputs use the selected annotation approval, intensity threshold, detection filter and feature-minimum imputation. TCM annotation handling retains exact Y approval, supported suffix cleanup, and largest-total signal selection across matched retained study acquisitions only. QC and blanks are excluded from this workflow. Subsequent filtering and normalization use matched study samples only. Prepared inputs bypass filtering and imputation.
 
 For the handle route, each eligible shared metabolite in the selected scope is tested separately. Each second-method sample is multiplied by its reference-handle value divided by its second-method-handle value. Class filtering changes candidate handles only. Paired PC1-PC2 rotation vectors are evaluated for other shared metabolites; the tested handle is excluded. Overall score equals mean agreement plus 1.5 times its standard deviation. Lower is better. Rankings are descriptive and depend on PCA settings; failures and imputed handle cells are recorded.
 
 For the reference-total route, both methods are multiplied by mean(reference sample totals) divided by the corresponding reference sample total. Totals are calculated after selected filtering and imputation, before normalization. These factors are applied once to both methods.
 
 Final feature selection follows the recorded overlap policy. Final PCA uses this feature selection, while handle-ranking diagnostics use the full candidate matrices. Constant features are excluded only from PCA. Centered PCA contributions describe variance; uncentered contributions describe sums of squares. PCA color and shape are visual annotations and do not enter the fit.
+
+PCA visualizations show only components explaining at least 5% each. This display threshold does not refit the PCA or change handle ranking; complete fitted models and variance tables remain available in the numerical exports. The dashboard offers ranked-handle GGally pairs, interactive 3D and 2D comparisons. These report figures summarize the committed final feature selection; interactive comparison views remain in the dashboard. Loadings use dodgerblue for the reference method and goldenrod for the second method.
 
 ## Stitch diagnostics and PCA
 

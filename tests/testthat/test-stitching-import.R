@@ -68,6 +68,31 @@ test_that("sample-row uploads auto-detect or explicitly select the sample-ID col
   expect_error(stitch_read_peak(path, "samples", sample_column = "Unknown"), "exactly one")
 })
 
+test_that("SciexOS feature-row orientation tolerates optional Sample Type annotation rows", {
+  directory <- tempfile(); dir.create(directory)
+  on.exit(unlink(directory, recursive = TRUE))
+  d <- data.frame(`Sample Name` = c("Sample Type", "F1", "F2"),
+    A1 = c("Unknown", "10000", "20000"), A2 = c("QC", "30000", "40000"), check.names = FALSE)
+  for (has_type in c(TRUE, FALSE)) {
+    actual <- if (has_type) d else d[-1, , drop = FALSE]
+    for (extension in c("csv", "txt", "xlsx")) {
+      path <- file.path(directory, paste0("peak.", extension))
+      if (extension == "xlsx") writexl::write_xlsx(actual, path) else
+        utils::write.table(actual, path, sep = if (extension == "txt") "\t" else ",", row.names = FALSE)
+      peak <- stitch_read_peak(path, "auto", metadata_ids = c("A1", "A2"))
+      expect_identical(peak$import$Orientation, "features")
+      expect_identical(peak$features, c("F1", "F2"))
+      expect_identical(peak$samples$Input_ID, c("A1", "A2"))
+      expect_equal(unname(peak$x), matrix(c(10000, 20000, 30000, 40000), 2))
+    }
+  }
+  # An annotation row is useful evidence even before metadata IDs match.
+  expect_identical(stitch_peak_layout(d, "auto")$orientation, "features")
+  samples <- data.frame(`Sample Name` = c("A1", "A2"), `Sample Type` = c("Unknown", "QC"),
+    F1 = c(10000, 30000), check.names = FALSE)
+  expect_identical(stitch_peak_layout(samples, "auto", c("A1", "A2"))$orientation, "samples")
+})
+
 test_that("ambiguous, malformed and long uploads require correction", {
   path <- tempfile(fileext = ".txt"); on.exit(unlink(path))
   writeLines(c("Unknown,A,B", "X,10,20"), path)

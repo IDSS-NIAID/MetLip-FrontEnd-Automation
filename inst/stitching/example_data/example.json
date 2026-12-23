@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "status": "ready",
+  "default_route": "handle",
+  "reference_dataset": "A",
+  "metadata": {
+    "file": "shared_metadata.xlsx",
+    "sheet": "Data",
+    "acquired_id_column": "Acquired Sample ID",
+    "submitted_id_column": "Submitted Sample Ids"
+  },
+  "dataset_a": {
+    "method": "TCMU",
+    "peak_file": "tcmu_peak_areas.csv",
+    "notes_file": "tcmu_peak_picking_notes.csv",
+    "orientation": "features",
+    "id_type": "MLA",
+    "settings": {
+      "prepared": false,
+      "annotation": true,
+      "intensity": true,
+      "threshold": 10000,
+      "missing_filter": true,
+      "presence": 0.5,
+      "impute": true,
+      "fraction": 0.2,
+      "normalization": "tsn"
+    }
+  },
+  "dataset_b": {
+    "method": "SCFA",
+    "peak_file": "scfa_peak_areas.csv",
+    "notes_file": "scfa_peak_picking_notes.csv",
+    "orientation": "features",
+    "id_type": "MLA",
+    "settings": {
+      "prepared": false,
+      "annotation": true,
+      "intensity": false,
+      "threshold": 10000,
+      "missing_filter": true,
+      "presence": 0.5,
+      "impute": true,
+      "fraction": 0.2,
+      "normalization": "none"
+    }
+  }
+}
