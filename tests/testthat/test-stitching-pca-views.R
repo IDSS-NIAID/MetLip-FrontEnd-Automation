@@ -40,7 +40,7 @@ test_that("GGally score/loading pairs and 2D plots respect PC eligibility and me
   palette <- stitch_loading_palette(f$pca)
   expect_identical(palette, c(TCMU = "dodgerblue", SCFA = "goldenrod"))
   colors <- ggplot2::ggplot_build(loadings[1, 2])$data[[1]]$colour
-  expect_setequal(colors, c("dodgerblue", "goldenrod"))
+  expect_setequal(colors, unname(palette))
   path <- tempfile(fileext = ".png"); on.exit(unlink(path))
   grDevices::png(path, width = 900, height = 900)
   tryCatch(print(loadings), finally = grDevices::dev.off())
@@ -84,4 +84,55 @@ test_that("candidate modules offer independent axes and explain insufficient dim
     expect_match(output$three_status$html, "Only 2", fixed = TRUE)
     expect_null(output$three_axes)
   })
+})
+
+test_that("Stitching palettes stay consistent across PCA views and extend beyond eight groups", {
+  f <- stitch_view_fixture()
+  choices <- stitch_palette_choices()
+  expect_true("Dark 2" %in% choices)
+  fish <- unname(choices[grepl("^fishualize /", choices)][1])
+  expect_false(is.na(fish))
+  for (palette in c("Dark 2", fish)) {
+    for (n in c(2L, 12L)) {
+      f$metadata$Group <- paste0("Group", rep(seq_len(n), length.out = nrow(f$metadata)))
+      groups <- sort(unique(f$metadata$Group))
+      expected <- stitch_palette_colors(palette, groups)
+      expect_length(unique(expected), n)
+      pairs <- stitch_pca_pairs(f$pca, f$metadata, "scores", "Group", palette)
+      two <- stitch_pca_plots(f$pca, f$metadata, "Group", palette = palette)
+      expect_identical(ggplot2::ggplot_build(pairs[1, 2])$data[[1]]$colour,
+        ggplot2::ggplot_build(two$scores)$data[[1]]$colour)
+      three <- plotly::plotly_build(stitch_pca_3d(f$pca, f$metadata, c("PC1", "PC2", "PC3"),
+        "scores", "Group", palette = palette))
+      for (trace in three$x$data) {
+        expect_identical(unname(trace$marker$color)[1], unname(plotly::toRGB(expected[[trace$name]]))[1])
+      }
+      loading <- stitch_loading_palette(f$pca)
+      expect_identical(loading, c(TCMU = "dodgerblue", SCFA = "goldenrod"))
+      expect_setequal(ggplot2::ggplot_build(two$loadings)$data[[1]]$colour, unname(loading))
+      loading_pairs <- stitch_pca_pairs(f$pca, f$metadata, "loadings", palette = palette)
+      expect_setequal(ggplot2::ggplot_build(loading_pairs[1, 2])$data[[1]]$colour, unname(loading))
+      expect_setequal(ggplot2::ggplot_build(loading_pairs[1, 1])$data[[1]]$fill, unname(loading))
+      three_loadings <- plotly::plotly_build(stitch_pca_3d(f$pca, f$metadata, c("PC1", "PC2", "PC3"), "loadings", palette = palette))
+      for (trace in three_loadings$x$data)
+        expect_identical(unname(trace$marker$color)[1], unname(plotly::toRGB(loading[[trace$name]]))[1])
+    }
+  }
+  expect_identical(unname(stitch_palette_colors("Dark 2", letters[1:8])), toupper(unname(grDevices::palette.colors(8, "Dark 2"))))
+  expect_identical(unname(stitch_palette_colors("Dark 2", letters[1:12])), grDevices::hcl.colors(12, "Dark 3"))
+  only_b <- f$pca
+  only_b$features <- only_b$features[only_b$features$Dataset == "B", ]
+  expect_identical(stitch_loading_palette(only_b)[["SCFA"]], stitch_loading_palette(f$pca)[["SCFA"]])
+})
+
+test_that("continuous PCA colors and missing metadata render in each view", {
+  f <- stitch_view_fixture()
+  f$metadata$Value <- seq_len(nrow(f$metadata))
+  f$metadata$Value[1] <- NA_real_
+  pairs <- stitch_pca_pairs(f$pca, f$metadata, "scores", "Value")
+  expect_s3_class(ggplot2::ggplot_build(pairs[1, 1]), "ggplot_built")
+  two <- stitch_pca_plots(f$pca, f$metadata, "Value")
+  expect_true(two$scores$scales$get_scales("colour")$is_discrete() == FALSE)
+  three <- plotly::plotly_build(stitch_pca_3d(f$pca, f$metadata, c("PC1", "PC2", "PC3"), "scores", "Value"))
+  expect_true(any(vapply(three$x$data, function(z) identical(z$name, "Missing"), logical(1))))
 })

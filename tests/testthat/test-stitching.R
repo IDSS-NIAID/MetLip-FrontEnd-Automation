@@ -204,7 +204,7 @@ test_that("metadata-free PCA coloring stays uniform and constants remain exporte
   expect_equal(nrow(d$x), 16)
   plots <- stitch_pca_plots(p, data.frame(MLS = colnames(d$x)), color = "")
   expect_null(plots$scores$mapping$colour)
-  expect_equal(plots$scores$layers[[1]]$aes_params$colour, "#176d80")
+  expect_equal(plots$scores$layers[[1]]$aes_params$colour, unname(stitch_palette_colors("Dark 2", "All samples")))
   d$x[1, 1] <- NA
   expect_error(stitch_fit_pca(d), "complete finite")
 })

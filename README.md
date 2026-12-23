@@ -1,10 +1,10 @@
 # MetLip Front-End Automation
 
-`MetLipAutomation` is an R package and four-tab Shiny dashboard for metabolomics and lipidomics. Version **2.10.3** supports Technology Accessioning System (TAS) sample retrieval, acquired-sample naming, plate metadata, SciexOS sequence files, independent processing of acquired data with MetLip Processing v2.6.0, and Omics Stitching v2.10.3.
+`MetLipAutomation` is an R package and four-tab Shiny dashboard for metabolomics and lipidomics. Version **2.11.1** supports Technology Accessioning System (TAS) sample retrieval, acquired-sample naming, plate metadata, SciexOS sequence files, independent processing of acquired data with MetLip Processing v2.6.0, and Omics Stitching v2.11.1.
 
-Version `2.10.3` is a **release candidate until the merge and deployment checks pass**. A version label alone does not identify a tested GitHub commit. See [merge and Connect deployment instructions](deploy/connect/README.md) for validation, revision pinning, staging acceptance and rollback.
+Version `2.11.1` is a **release candidate until the merge and deployment checks pass**. A version label alone does not identify a tested GitHub commit. See [merge and Connect deployment instructions](deploy/connect/README.md) for validation, revision pinning, staging acceptance and rollback.
 
-Version 2.10.3 updates the Stitching workspace introduction and halves the width of PCA variance bars. Version 2.10.2 simplified the Stitching sample-review and preprocessing methods to explain alignment by submitted sample ID and the preprocessing steps. Version 2.10.1 disabled redundant example preprocessing, simplified assessment displays and added an infinity-orbit ion loading indicator for PCA pairs. The preceding update replaces the Stitching PCA tab with **PCA Pairs**, **3D PCA** and **2D PCA**. Each compares the top three ranked handles through subtabs, with scores and loadings, a 5% minimum component contribution, and dodgerblue/goldenrod method colors. Interactive 3D views use Plotly and pairs matrices use GGally. Earlier example-data and review workflows are retained.
+Version 2.11.1 applies the shared Dark2/fishualize palette selector for PCA scores across pairs, 3D, 2D and committed report figures. Loadings retain dodgerblue for the reference set and goldenrod for the second set. For scores, Dark2 automatically switches to the expandable HCL Dark 3 palette above eight categories. The Stitching PCA tabs compare the top three ranked handles, using GGally pairs, Plotly 3D and 2D views with a 5% minimum component contribution.
 
 The repository contains:
 
@@ -23,7 +23,7 @@ The repository contains:
 
 ## Requirements and installation
 
-The package requires **R 4.4 or later**. The checked-in deployment lockfile is a historical 2.6.0 local snapshot recording **R 4.6.1**; it has not been regenerated or validated for 2.10.3. Select an available supported R runtime on the target host and regenerate the lockfile from the tested installation before deploying. `qcdrift` is pinned to `Hood-BIFX/qcdrift@d4cc6399e0ed54748d787290494d0118a0ab9c2c`. Report R packages are declared in the package's `Suggests` and explicitly included in the deployment environment: `quarto`, `knitr`, `rmarkdown` and `htmltools`.
+The package requires **R 4.4 or later**. The checked-in deployment lockfile is a historical 2.6.0 local snapshot recording **R 4.6.1**; it has not been regenerated or validated for 2.11.1. Select an available supported R runtime on the target host and regenerate the lockfile from the tested installation before deploying. `qcdrift` is pinned to `Hood-BIFX/qcdrift@d4cc6399e0ed54748d787290494d0118a0ab9c2c`. Report R packages are declared in the package's `Suggests` and explicitly included in the deployment environment: `quarto`, `knitr`, `rmarkdown` and `htmltools`.
 
 From the repository root, install dependencies and the local package with a supported R runtime:
 
@@ -110,7 +110,7 @@ Downloads include CSV/TSV matrices, PDFs, PCA models, ZIP bundles, HTML reports 
 
 Reports include all available PCA figures (scores, loadings, biplot, pairs and scree) and the current left/right exploratory comparison views, labeled separately from the committed workflow. Report images scale proportionally, and the source archive retains their captured geometry and settings. Reports use template 0.14.0 and snapshot schema 6 with older-field compatibility. Normalization-factor tables and exports remain available; the retired factor plot remains excluded. Results and exports belong to the current session and use temporary storage.
 
-### 4. Omics Stitching (v2.10.3)
+### 4. Omics Stitching (v2.11.1)
 
 The **Example data** section sits below Author. **See corresponding publication** appears after **Use example data** successfully loads the example and opens the [publication supplied for the example data](https://www.tandfonline.com/doi/full/10.1080/19490976.2026.2778845) in a new tab. Returning to **Use own files** hides the publication button.
 
@@ -146,7 +146,7 @@ The three PCA tabs follow the supplied Quarto report's ranked-handle layout. Eac
 
 * **PCA Pairs:** GGally score and loading matrices across all components contributing at least 5%, with contribution percentages in the labels. Large matrices scroll horizontally.
 * **3D PCA:** interactive Plotly scores and loadings. Each handle has its own X/Y/Z selectors; axes must be different and meet the 5% threshold. Hover identifies the sample or metabolite, method for loadings, and coordinates.
-* **2D PCA:** scores, loadings and a component-contribution plot for each ranked handle, with independent X/Y selectors. Score color/shape fields are shared controls in the sidebar. Loadings use dodgerblue for the reference method and goldenrod for the second method throughout all three views.
+* **2D PCA:** scores, loadings and a component-contribution plot for each ranked handle, with independent X/Y selectors. Score color/shape fields are shared controls in the sidebar. The shared PCA scores palette selector applies to scores throughout all three views and committed report figures. Loadings always use dodgerblue for the reference set and goldenrod for the second set. Dark2 is the default, with fishualize palettes searchable by common or scientific name. When more than eight categories need colors, Dark2 switches automatically to the expandable HCL Dark 3 palette. Missing metadata values use gray.
 
 Exactly 5% qualifies; components below 5% are not drawn or offered in selectors. If fewer than two/three components qualify, the affected view explains that it cannot be drawn instead of introducing low-contribution axes. This is a display rule: complete fitted PCA models, variance tables, and the existing PC1-PC2 handle-ranking calculation are retained. These dashboard comparisons precede overlap resolution. Committed report figures describe the final selected feature matrix and also apply the display threshold; interactive comparisons remain in the dashboard.
 

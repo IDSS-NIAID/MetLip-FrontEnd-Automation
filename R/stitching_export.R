@@ -47,6 +47,8 @@ stitch_report_snapshot <- function(r) {
     PCA_transform = r$transform, PCA_scaling = r$scaling,
     PCA_color = if (nzchar(r$color %||% "")) r$color else "None (one color)",
     PCA_shape = if (nzchar(r$shape %||% "")) r$shape else "None",
+    PCA_scores_palette = r$palette %||% "Legacy defaults",
+    PCA_loadings_colors = "Reference: dodgerblue; second set: goldenrod",
     PCA_axes = paste(r$axes, collapse = ", "),
     Overlap_policy = r$overlap, Notes = r$rationale,
     Final_PCA = if (is.null(r$final_pca$error)) "Available" else r$final_pca$error)

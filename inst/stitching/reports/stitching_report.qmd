@@ -52,7 +52,7 @@ For the reference-total route, both methods are multiplied by mean(reference sam
 
 Final feature selection follows the recorded overlap policy. Final PCA uses this feature selection, while handle-ranking diagnostics use the full candidate matrices. Constant features are excluded only from PCA. Centered PCA contributions describe variance; uncentered contributions describe sums of squares. PCA color and shape are visual annotations and do not enter the fit.
 
-PCA visualizations show only components explaining at least 5% each. This display threshold does not refit the PCA or change handle ranking; complete fitted models and variance tables remain available in the numerical exports. The dashboard offers ranked-handle GGally pairs, interactive 3D and 2D comparisons. These report figures summarize the committed final feature selection; interactive comparison views remain in the dashboard. Loadings use dodgerblue for the reference method and goldenrod for the second method.
+PCA visualizations show only components explaining at least 5% each. This display threshold does not refit the PCA or change handle ranking; complete fitted models and variance tables remain available in the numerical exports. The dashboard offers ranked-handle GGally pairs, interactive 3D and 2D comparisons. These report figures summarize the committed final feature selection; interactive comparison views remain in the dashboard. Scores use the palette recorded in the committed settings. Dark2 is the scores default and switches to the expandable HCL Dark 3 palette above eight categories; fishualize palettes are also available. Loadings always use dodgerblue for the reference set and goldenrod for the second set.
 
 ## Stitch diagnostics and PCA
 

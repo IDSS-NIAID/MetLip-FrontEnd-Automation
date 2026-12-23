@@ -151,7 +151,7 @@ test_that("81 different acquisition names per method do not block automatic pair
 
 test_that("Stitching exposes staged uploads without retired or raw-B questions", {
   html <- as.character(stitching_ui("stitch"))
-  expect_match(html, "v2.10.3", fixed = TRUE)
+  expect_match(html, "v2.11.1", fixed = TRUE)
   expect_match(html, "output.active_a", fixed = TRUE)
   expect_match(html, "output.active_b", fixed = TRUE)
   expect_match(html, "output.analysis_ready", fixed = TRUE)

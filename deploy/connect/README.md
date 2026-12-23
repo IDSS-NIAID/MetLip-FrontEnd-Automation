@@ -1,12 +1,12 @@
-# Merge and Connect deployment: 2.10.3
+# Merge and Connect deployment: 2.11.1
 
-The package and deployment environment target **2.10.3**, including all four
+The package and deployment environment target **2.11.1**, including all four
 Shiny tabs. MetLip Processing keeps its independent v2.6.0 component label.
 This document describes release preparation; no merge or deployment is implied.
 
 `renv.lock` and `DEPENDENCIES.csv` are historical 2.6.0 records from an earlier
 local candidate. That lock references a local archive that is not shipped here
-and records R 4.6.1. Do not restore it as the 2.10.3 release environment or change
+and records R 4.6.1. Do not restore it as the 2.11.1 release environment or change
 its version fields to imply validation. Regenerate both files from the exact
 installation validated for this release. The old `integration/phase*` workspace
 and its evidence are not present in this checkout.
@@ -17,6 +17,24 @@ helper and report templates. `app.R` sets the 100 MiB upload limit and calls
 builds. Its helper scripts validate dependency versions and GitHub provenance.
 
 ## Local validation status (2026-12-23)
+
+Version 2.11.1 limits the palette selector to PCA scores. All loadings keep
+dodgerblue for the reference set and goldenrod for the second set in pairs
+(including diagonal fills), 3D, 2D and committed report figures. The selector
+label and report settings explicitly distinguish scores from loadings.
+All 279 PCA-view, workflow and core Stitching/report checks passed with no
+failures, test warnings or skips. Palette changes were checked against fixed
+loading point colors and diagonal histogram fills in both Dark2 and fishualize.
+
+Version 2.11.0 adds a shared PCA color selector with Dark2 as default and the
+Processing fishualize catalog. Scores and loadings share the selected palette
+across pairs, 3D, 2D and committed report figures. Dark2 switches to HCL Dark 3
+above eight categories. Processing source and behavior are unchanged.
+All 503 Stitching checks passed with no failures, test warnings or skips.
+Checks cover group-color consistency across views, fishualize choices, twelve
+categories, continuous/missing metadata, reference-only feature exclusions and
+committed palette settings. Actual example pairs/2D figures were rendered and
+visually checked; live browser selector interaction remains unverified.
 
 Version 2.10.3 updates the Stitching workspace introduction and reduces PCA
 variance bar width from 0.9 to 0.45 in the 2D view and shared report figures.
@@ -139,7 +157,7 @@ all six affected Processing files match their original committed contents.
 Previous package-check results therefore do not describe the final release tree.
 Re-run release validation before deployment. Processing retains its existing
 v2.6.0 result provenance; two existing assertions expecting the package version
-will report a mismatch with package version 2.10.3. The non-ASCII source warning
+will report a mismatch with package version 2.11.1. The non-ASCII source warning
 may also recur. No Processing behavior or tests were changed to suppress these
 findings. The Stitching `tail()` namespace correction is retained.
 
@@ -181,7 +199,7 @@ remotes::install_deps(dependencies = TRUE, upgrade = "never")
 devtools::test()
 rcmdcheck::rcmdcheck(args = "--as-cran", error_on = "warning")
 devtools::install(dependencies = FALSE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.10.3")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.11.1")
 options(shiny.maxRequestSize = 100 * 1024^2)
 MetLipAutomation::load_MetLip_FrontEnd()
 ```
@@ -220,7 +238,7 @@ install.packages(c("renv", "remotes", "rsconnect", "quarto", "knitr",
 remotes::install_github(
   paste0("IDSS-NIAID/MetLip-FrontEnd-Automation@", sha),
   lib = release_lib, dependencies = TRUE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.10.3")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.11.1")
 stopifnot(identical(packageDescription("MetLipAutomation")$RemoteSha, sha))
 ```
 
@@ -278,7 +296,7 @@ restore the previous production bundle and investigate before promotion.
 
 ## Acceptance checklist
 
-- Confirm all four tabs load from the installed 2.10.3 package, including the
+- Confirm all four tabs load from the installed 2.11.1 package, including the
   Stitching version badge and installed CSS/report resources.
 - TAS and Sequence: confirm sample retrieval and confirmation in the designated
   test workflow, upload an acquired-samples workbook, assign matrices and export

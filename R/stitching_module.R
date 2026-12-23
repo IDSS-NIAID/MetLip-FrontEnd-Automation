@@ -108,7 +108,7 @@ stitching_ui <- function(id) {
   ui <- shiny::div(class = "metlip-processing metlip-stitching", id = ns("container"), `data-metlip-prefix` = ns(""),
     shiny::div(class = "app-header", shiny::h1("Omics Stitching"),
       shiny::p("This workspace provides the tools needed to optimally stitch two omics data sets"),
-      shiny::span(class = "app-version", "v2.10.3")),
+      shiny::span(class = "app-version", "v2.11.1")),
     shiny::sidebarLayout(
       shiny::sidebarPanel(width = 3,
         shiny::textInput(ns("title"), "Project / report title", "Omics stitching diagnostics"),
@@ -152,6 +152,7 @@ stitching_ui <- function(id) {
         shiny::selectInput(ns("scaling"), "PCA feature scaling", c("Unit variance" = "unit", "Pareto" = "pareto", "Center only" = "center", "None" = "none")),
         shiny::selectInput(ns("color"), "Color PCA scores by", c("None" = "")),
         shiny::selectInput(ns("shape"), "Shape PCA scores by", c("None" = "")),
+        shiny::selectizeInput(ns("palette"), "PCA scores palette", stitch_palette_choices(), selected = "Dark 2"),
         shiny::actionButton(ns("assess"), "Run stitching assessment", class = "btn-primary", width = "100%"),
         shiny::helpText("Changing source inputs clears review and results. Settings changed after assessment require reassessment and a new committed result.")))),
       shiny::mainPanel(width = 9,
@@ -378,7 +379,7 @@ stitching_server <- function(id) {
     }, ignoreInit = TRUE, priority = 90)
     shiny::observeEvent(list(input$classes, input$transform, input$scaling), clear("assessment"), ignoreInit = TRUE, priority = 80)
     shiny::observeEvent(list(input$selection_mode, input$manual_handle, input$overlap, input$color,
-      input$shape, input$pc_x, input$pc_y, input$title, input$author, input$rationale), clear("committed"), ignoreInit = TRUE, priority = 70)
+      input$shape, input$palette, input$pc_x, input$pc_y, input$title, input$author, input$rationale), clear("committed"), ignoreInit = TRUE, priority = 70)
 
     output$status <- shiny::renderUI({
       heading <- if (!state$metadata_confirmed) "Shared metadata" else if (!state$confirmed[1])
@@ -740,7 +741,8 @@ stitching_server <- function(id) {
         candidates <- pca_candidates()
         if (length(candidates) >= rank) candidates[[rank]] else NULL
       }), metadata = shiny::reactive(state$ready$resolved_metadata),
-        color = shiny::reactive(input$color %||% ""), shape = shiny::reactive(input$shape %||% ""))
+        color = shiny::reactive(input$color %||% ""), shape = shiny::reactive(input$shape %||% ""),
+        palette = shiny::reactive(input$palette %||% "Dark 2"))
     })
     output$pca_pairs_panel <- shiny::renderUI(stitch_pca_rank_tabs(ns, pca_candidates(), "pairs"))
     output$pca_3d_panel <- shiny::renderUI(stitch_pca_rank_tabs(ns, pca_candidates(), "3d"))
@@ -769,7 +771,7 @@ stitching_server <- function(id) {
       plots <- diagnostics()
       final_axes <- if (is.null(final_pca$error)) stitch_pca_axes(final_pca) else character()
       if (is.null(final_pca$error)) plots <- c(plots, stitch_pca_plots(final_pca, state$ready$resolved_metadata,
-        input$color %||% "", input$shape %||% "", final_axes))
+        input$color %||% "", input$shape %||% "", final_axes, input$palette %||% "Dark 2"))
       # Copy ordinary values only. No reactive closures or uploaded-file paths enter exports.
       r <- list(title = input$title, author = input$author, committed_at = format(Sys.time(), tz = "UTC", usetz = TRUE),
         route = a$route, reference = state$prepared[[1]]$method, second = state$prepared[[2]]$method,
@@ -777,7 +779,7 @@ stitching_server <- function(id) {
         selection_mode = if (a$route == "handle") input$selection_mode else "Not applicable",
         ranking = a$ranking %||% data.frame(), evidence = a$evidence %||% data.frame(),
         transform = a$transform, scaling = a$scaling, overlap = input$overlap, overrides = overrides,
-        rationale = input$rationale, color = input$color, shape = input$shape, axes = final_axes,
+        rationale = input$rationale, color = input$color, shape = input$shape, palette = input$palette %||% "Dark 2", axes = final_axes,
         final = final, final_pca = final_pca, diagnostic_pca = selected_pca(), plots = plots,
         metadata = state$ready$resolved_metadata, metadata_audit = state$ready$metadata_audit,
         acquisitions = do.call(rbind, lapply(state$ready$reviews, `[[`, "samples")),

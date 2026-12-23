@@ -469,7 +469,7 @@ stitch_pca_scree <- function(pca) {
     ggplot2::labs(title = "PCA components explaining at least 5%", y = "Contribution (%)")
 }
 
-stitch_pca_plots <- function(pca, metadata, color = "", shape = "", axes = NULL) {
+stitch_pca_plots <- function(pca, metadata, color = "", shape = "", axes = NULL, palette = "Dark 2") {
   if (!is.null(pca$error)) return(list())
   axes <- stitch_pca_axes(pca, axes)
   if (length(axes) < 2L) return(list(scree = stitch_pca_scree(pca)))
@@ -478,22 +478,15 @@ stitch_pca_plots <- function(pca, metadata, color = "", shape = "", axes = NULL)
   if (!all(c(color, shape)[nzchar(c(color, shape))] %in% names(metadata))) stop("Choose available metadata fields.")
   if (nzchar(shape) && length(unique(metadata[[shape]][!is.na(metadata[[shape]])])) > 6L)
     stop("Shape supports at most six metadata categories. Choose another field or None.")
-  d <- data.frame(MLS = rownames(pca$model$x), pca$model$x, check.names = FALSE)
-  at <- match(d$MLS, metadata$MLS)
-  d$Color <- if (nzchar(color)) metadata[[color]][at] else "All samples"
-  d$Shape <- if (nzchar(shape)) metadata[[shape]][at] else "All samples"
-  if (nzchar(color)) {
-    numeric <- suppressWarnings(as.numeric(d$Color))
-    if (any(!is.na(d$Color)) && all(is.finite(numeric[!is.na(d$Color)]))) d$Color <- numeric
-  }
+  d <- stitch_pca_scores(pca, metadata, color, shape)
   label <- function(pc) paste0(pc, " (", round(pca$variance[match(pc, pcs)], 1), "%)")
   scores <- ggplot2::ggplot(d, ggplot2::aes(x = .data[[axes[1]]], y = .data[[axes[2]]]))
   if (nzchar(color) && nzchar(shape)) scores <- scores + ggplot2::geom_point(ggplot2::aes(colour = .data$Color, shape = .data$Shape), size = 3)
   else if (nzchar(color)) scores <- scores + ggplot2::geom_point(ggplot2::aes(colour = .data$Color), size = 3)
-  else if (nzchar(shape)) scores <- scores + ggplot2::geom_point(ggplot2::aes(shape = .data$Shape), colour = "#176d80", size = 3)
-  else scores <- scores + ggplot2::geom_point(colour = "#176d80", size = 3)
+  else if (nzchar(shape)) scores <- scores + ggplot2::geom_point(ggplot2::aes(shape = .data$Shape), colour = unname(stitch_palette_colors(palette, "All samples")), size = 3)
+  else scores <- scores + ggplot2::geom_point(colour = unname(stitch_palette_colors(palette, "All samples")), size = 3)
   scores <- scores + ggplot2::theme_minimal() + ggplot2::labs(x = label(axes[1]), y = label(axes[2]), title = "PCA scores")
-  if (nzchar(color)) scores <- scores + ggplot2::labs(colour = color)
+  if (nzchar(color)) scores <- scores + stitch_score_scale(d$Color, palette) + ggplot2::labs(colour = color)
   if (nzchar(shape)) scores <- scores + ggplot2::labs(shape = shape)
   l <- data.frame(pca$features, pca$model$rotation, check.names = FALSE)
   loadings <- ggplot2::ggplot(l, ggplot2::aes(x = .data[[axes[1]]], y = .data[[axes[2]]], colour = .data$Method)) +
