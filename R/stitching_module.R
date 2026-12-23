@@ -4,9 +4,11 @@ stitch_dataset_ui <- function(id, label) {
   shiny::tags$details(open = NA,
     shiny::tags$summary(label),
     shiny::selectInput(ns("method"), "MS method", c("TCMU", "SCFA", "TBL", "LM", "GS")),
-    shiny::fileInput(ns("peak"), "Peak-area data", accept = c(".csv", ".tsv", ".txt")),
-    shiny::selectInput(ns("orientation"), "Orientation", c("Features in rows" = "features", "Samples in rows" = "samples")),
-    shiny::selectInput(ns("delimiter"), "Peak-area delimiter", c("Auto" = "auto", "Comma" = ",", "Tab" = "\t")),
+    shiny::fileInput(ns("peak"), "Peak-area data", accept = c(".csv", ".xlsx", ".txt", ".tsv", ".xls")),
+    shiny::uiOutput(ns("peak_format_ui")),
+    shiny::selectInput(ns("orientation"), "Orientation", c("Auto-detect" = "auto", "Features in rows" = "features", "Samples in rows" = "samples")),
+    shiny::uiOutput(ns("peak_column_ui")),
+    shiny::helpText("CSV/TXT/TSV: comma or tab-delimited tables. SciexOS sample-row exports are coerced automatically: a leading UNKNOWN/UNKOWN marker record is removed, Sample Name supplies acquisition IDs, Sample Type is excluded, and N/A areas become missing values. Excel: choose the peak-area sheet. Batch labels are retained. Raw-data preprocessing uses Processing's feature/adduct cleanup; prepared data keeps feature names unchanged."),
     shiny::selectInput(ns("id_type"), "Peak-area sample IDs", c("Acquired IDs (MLA)" = "MLA", "Submitted IDs (MLS)" = "MLS")),
     shiny::fileInput(ns("metadata"), "Method-specific metadata (overrides shared file)", accept = c(".csv", ".tsv", ".txt", ".xlsx", ".xls")),
     shiny::uiOutput(ns("sheet_ui")),
@@ -38,6 +40,28 @@ stitch_dataset_server <- function(id, shared_metadata, default_method, default_n
       shiny::updateSelectInput(session, "normalization", selected = default_normalization)
     }, once = TRUE)
     upload <- shiny::reactive(input$metadata %||% shared_metadata())
+    output$peak_format_ui <- shiny::renderUI({
+      u <- input$peak
+      if (!is.null(u) && stitch_peak_is_excel(u$name)) {
+        return(tryCatch(shiny::selectInput(session$ns("peak_sheet"), "Peak-area sheet",
+          readxl::excel_sheets(u$datapath)),
+          error = function(e) shiny::div(class = "notice error", conditionMessage(e))))
+      }
+      shiny::selectInput(session$ns("delimiter"), "Peak-area delimiter", c("Auto" = "auto", "Comma" = ",", "Tab" = "\t"))
+    })
+    peak_table <- shiny::reactive({
+      u <- input$peak; shiny::req(u)
+      stitch_read_peak_table(u$datapath, u$name, input$delimiter %||% "auto", input$peak_sheet %||% 1)
+    })
+    output$peak_column_ui <- shiny::renderUI({
+      if (is.null(input$peak) || identical(input$orientation, "features")) return(NULL)
+      tryCatch({
+        table <- peak_table()
+        columns <- unique(attr(table, "original_headers") %||% names(table))
+        shiny::selectInput(session$ns("peak_id_column"), "Peak-area sample-ID column (samples in rows)",
+          c("Auto-detect" = "", stats::setNames(columns, columns)), selected = "")
+      }, error = function(e) shiny::div(class = "notice error", conditionMessage(e)))
+    })
     output$sheet_ui <- shiny::renderUI({
       u <- upload(); if (is.null(u)) return(NULL)
       if (!tolower(tools::file_ext(u$name)) %in% c("xlsx", "xls")) return(NULL)
@@ -64,16 +88,17 @@ stitch_dataset_server <- function(id, shared_metadata, default_method, default_n
         selected = guess("submitted.*id|^mls", columns[1L]))
     })
     spec <- shiny::reactive(list(method = input$method %||% default_method,
-      peak = input$peak, metadata_upload = upload(), sheet = input$sheet %||% 1,
+      peak = input$peak, peak_sheet = input$peak_sheet %||% 1, peak_id_column = input$peak_id_column %||% "",
+      metadata_upload = upload(), sheet = input$sheet %||% 1,
       id_column = input$id_column, mls_column = input$mls_column,
-      orientation = input$orientation %||% "features", delimiter = input$delimiter %||% "auto",
+      orientation = input$orientation %||% "auto", delimiter = input$delimiter %||% "auto",
       id_type = input$id_type %||% "MLA", notes = input$notes,
       settings = list(prepared = isTRUE(input$prepared), annotation = isTRUE(input$annotation),
         intensity = isTRUE(input$intensity), threshold = input$threshold %||% 10000,
         missing_filter = isTRUE(input$missing_filter), presence = (input$presence %||% 50) / 100,
         impute = isTRUE(input$impute), fraction = (input$fraction %||% 20) / 100,
         normalization = input$normalization %||% default_normalization)))
-    list(spec = spec, metadata = metadata)
+    list(spec = spec, metadata = metadata, peak_table = peak_table)
   })
 }
 
@@ -157,6 +182,8 @@ stitching_ui <- function(id) {
             shiny::h3("How Omics Stitching works"),
             shiny::p("Stitching aligns the same submitted samples across two MS methods, applies a sample-specific multiplier, and combines their feature measurements. PCA then summarizes the combined sample patterns and helps assess candidate handles. The formulas below describe this tab's calculations."),
             shiny::h4("Sample review and preprocessing"),
+            shiny::p("Peak-area uploads accept CSV, TXT, TSV, XLSX and XLS tables. SciexOS exports with Sample Name and Sample Type columns are recognized automatically. A leading non-measurement record populated with UNKNOWN (or UNKOWN) is removed; real sample records, including a numeric record named Unknown, are retained. Sample Name provides acquisition IDs, Sample Type is excluded from measurements, and the table is transposed internally to feature rows and sample columns. N/A-containing area cells become missing values, preserving the sample denominator for detection filtering. The original data-row positions and import cleanup are recorded for review."),
+            shiny::p("Text delimiters and matrix orientation are detected automatically; ambiguous layouts require an explicit orientation and, for samples in rows, a sample-ID column. Excel peak areas and metadata have separate sheet selectors. Other preamble rows, long-format exports and unrelated non-measurement columns require correction before upload. Raw-data cleanup removes d7_SPLASH standards. If enabled, TCM annotation approval and signal selection occur next. All-missing features are then removed; the shared adduct cleanup follows when annotations are not enabled. All-missing exclusions are exported in removed_NA_metab_list audit tables. Zero is not treated as missing at this cleanup stage; the later detection filter can still remove all-undetected features. Prepared data bypasses feature cleanup/filtering/imputation but still receives structural SciexOS import coercion."),
             shiny::p("Review acquisitions before grouping by MLS. Exactly one acquisition per method and submitted sample is retained. Metadata conflicts require explicit selection; unmatched samples require explicit intersection approval."),
             shiny::p("TCM annotation rules are preserved: exact Y approval of original identifiers, removal of one supported trailing suffix, and selection of the largest-total approved signal. Signal-selection totals use matched retained study acquisitions plus QC and blanks, as in Processing. Subsequent detection filtering, imputation, normalization and PCA use matched study samples only. LM/GS may use these same rules until method-specific differences are established."),
             shiny::p("Unprepared data: negative values become zero; d7_SPLASH standards are excluded; optional annotation, inclusive intensity cutoff, detection filtering, feature-minimum imputation, and within-method TSN follow. Prepared data bypasses feature cleanup, filtering and imputation. All-undetected features cannot be imputed and are removed in unprepared data."),
@@ -249,17 +276,27 @@ stitching_server <- function(id) {
       if (s[[1]]$method == s[[2]]$method) stop("Choose two distinct MS methods.")
       if (any(vapply(s, function(z) is.null(z$metadata_upload), logical(1))))
         stop("Upload shared or method-specific sample metadata for both datasets.")
+      if (any(vapply(s, function(z) is.null(z$peak), logical(1))))
+        stop("Upload peak-area files for both datasets.")
       meta <- list(a$metadata(), b$metadata())
+      peak_tables <- list(a$peak_table(), b$peak_table())
       reviews <- lapply(seq_along(s), function(i) {
         z <- s[[i]]
-        if (is.null(z$peak)) stop("Upload peak-area data for dataset ", c("A", "B")[i], ".")
-        peak <- stitch_read_peak(z$peak$datapath, z$orientation, z$delimiter)
+        sample_key <- if (z$id_type == "MLS") z$mls_column else z$id_column
+        peak <- stitch_parse_peak_table(peak_tables[[i]], z$orientation, meta[[i]][[sample_key]],
+          if (nzchar(z$peak_id_column)) z$peak_id_column else NULL)
         r <- stitch_review_dataset(peak, meta[[i]],
           if (z$id_type == "MLS") z$mls_column else z$id_column, z$mls_column, z$method,
           z$id_type, input$blank, input$qc)
         r$spec <- z
         r$provenance <- data.frame(File_role = c("Peak area", "Metadata", if (!is.null(z$notes)) "Peak annotations"),
           Filename = c(z$peak$name, z$metadata_upload$name, z$notes$name),
+          Sheet = c(peak$import$Sheet,
+            if (stitch_peak_is_excel(z$metadata_upload$name)) as.character(z$sheet) else "",
+            if (!is.null(z$notes)) ""),
+          Import_cleanup = c(paste0(peak$import$Layout, "; removed data rows: ",
+            paste(peak$import$Removed_data_rows, collapse = ","), "; N/A measurements: ", peak$import$Missing_measurements),
+            "", if (!is.null(z$notes)) ""),
           MD5 = unname(tools::md5sum(c(z$peak$datapath, z$metadata_upload$datapath, z$notes$datapath))))
         r
       })
@@ -283,6 +320,13 @@ stitching_server <- function(id) {
         })
         repeated <- table(s$MLS[s$Role == "Study" & nzchar(s$MLS)])
         shiny::tagList(shiny::h4(paste(r[[j]]$method, "acquisitions")),
+          shiny::p(paste(r[[j]]$peak$import$Format,
+            if (nzchar(r[[j]]$peak$import$Sheet)) paste("sheet:", r[[j]]$peak$import$Sheet) else "",
+            if (r[[j]]$peak$import$Orientation == "features") "- features in rows; sample IDs from column headers" else
+              paste("- samples in rows; sample-ID column:", r[[j]]$peak$import$Sample_ID_column))),
+          shiny::p(paste(r[[j]]$peak$import$Layout,
+            if (length(r[[j]]$peak$import$Removed_data_rows)) paste("- removed leading marker data row", paste(r[[j]]$peak$import$Removed_data_rows, collapse = ",")) else "- no marker rows removed",
+            "- N/A measurements:", r[[j]]$peak$import$Missing_measurements)),
           cards(c("Study acquisitions" = sum(s$Role == "Study"),
             "Unmapped study IDs" = sum(s$Role == "Study" & s$Mapping == "Unmapped"),
             "Conflicting ID mappings" = sum(s$Role == "Study" & s$Mapping == "Conflicting MLA mapping"),

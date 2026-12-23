@@ -25,22 +25,34 @@ stitch_validate_settings <- function(s) {
   s
 }
 
-stitch_read_peak <- function(path, orientation = "features", delimiter = "auto") {
-  d <- read_checked_table(path, delimiter, preserve_original_headers = TRUE)
-  names(d) <- attr(d, "original_headers")
+stitch_read_peak <- function(path, orientation = "features", delimiter = "auto",
+                            name = basename(path), sheet = 1, metadata_ids = NULL, sample_column = NULL) {
+  stitch_parse_peak_table(stitch_read_peak_table(path, name, delimiter, sheet),
+    orientation, metadata_ids, sample_column)
+}
+
+stitch_parse_peak_table <- function(d, orientation = "features", metadata_ids = NULL, sample_column = NULL) {
+  original_headers <- attr(d, "original_headers")
+  if (!is.null(original_headers)) names(d) <- original_headers
+  layout <- stitch_peak_layout(d, orientation, metadata_ids, sample_column)
+  orientation <- layout$orientation
   if (orientation == "features") {
     features <- as.character(d[[1L]]); ids <- names(d)[-1L]
+    positions <- seq_along(ids)
     v <- as.matrix(d[-1L])
     labels <- normalize_label(features)
     annotation <- labels %in% c("sampletype", "batch")
+    if (sum(labels %in% "batch") > 1L) stop("More than one batch annotation row was found.")
     batch <- if (any(labels == "batch")) as.character(v[which(labels == "batch")[1L], ]) else rep("", length(ids))
     v <- v[!annotation, , drop = FALSE]; features <- features[!annotation]
   } else {
-    ids <- as.character(d[[1L]])
+    ids <- as.character(d[[layout$sample_index]])
+    positions <- attr(d, "stitch_source_positions") %||% seq_along(ids)
     labels <- normalize_label(names(d))
     annotation <- labels %in% c("sampletype", "batch")
     batch <- if (any(labels == "batch")) as.character(d[[which(labels == "batch")[1L]]]) else rep("", length(ids))
-    columns <- setdiff(seq_len(ncol(d)), c(1L, which(annotation)))
+    if (sum(labels %in% "batch") > 1L) stop("More than one batch annotation column was found.")
+    columns <- setdiff(seq_len(ncol(d)), c(layout$sample_index, which(annotation)))
     features <- names(d)[columns]; v <- t(as.matrix(d[columns]))
   }
   if (!length(features) || !length(ids) || anyNA(features) || any(!nzchar(trimws(features))) ||
@@ -51,8 +63,11 @@ stitch_read_peak <- function(path, orientation = "features", delimiter = "auto")
   if (any(bad)) stop("Invalid peak-area measurement(s); first value: ", text[which(bad)[1L]])
   values[missing] <- NA_real_
   x <- matrix(values, nrow(v), ncol(v), dimnames = list(NULL, paste0("occ_", seq_along(ids))))
-  list(x = x, features = features, samples = data.frame(Occurrence = colnames(x),
-    Input_ID = trimws(ids), Position = seq_along(ids), Data_batch = batch, stringsAsFactors = FALSE))
+  import <- attr(d, "stitch_import")
+  import$Orientation <- orientation
+  import$Sample_ID_column <- if (orientation == "features") "Column headers" else names(d)[layout$sample_index]
+  list(x = x, features = features, import = import, samples = data.frame(Occurrence = colnames(x),
+    Input_ID = trimws(ids), Position = positions, Data_batch = batch, stringsAsFactors = FALSE))
 }
 
 stitch_review_dataset <- function(peak, metadata, id_column, mls_column, method,
@@ -161,11 +176,16 @@ stitch_preprocess <- function(review, ids, settings, notes_path = NULL) {
     audit <<- rbind(audit, data.frame(Stage = stage, Features = nrow(x), Samples = ncol(x), Detail = detail))
   }
   feature_audit <- data.frame()
+  cleanup_exclusions <- data.frame(Compound = character(), Reason = character())
+  removed_na <- data.frame(Compound = character(), x[FALSE, , drop = FALSE], check.names = FALSE)
   if (!s$prepared) {
     negative <- sum(x < 0, na.rm = TRUE); x[!is.na(x) & x < 0] <- 0
     note("Negative values set to zero", as.character(negative))
     retained <- !grepl("d7_SPLASH", features, fixed = TRUE)
+    cleanup_exclusions <- rbind(cleanup_exclusions,
+      data.frame(Compound = features[!retained], Reason = rep("d7_SPLASH standard", sum(!retained))))
     x <- x[retained, , drop = FALSE]; features <- features[retained]
+    note("Standards removed", paste(sum(!retained), "d7_SPLASH features"))
     if (s$annotation) {
       if (is.null(notes_path)) stop("Upload peak-picking annotations for ", review$method, ".")
       source <- data.frame(Source_feature_index = seq_along(features), Source_axis = "Imported feature",
@@ -185,8 +205,19 @@ stitch_preprocess <- function(review, ids, settings, notes_path = NULL) {
       x <- as.matrix(selected$data[, seq_len(length(ids)) + 1L, drop = FALSE]); storage.mode(x) <- "double"
       feature_audit <- selected$audit
       note("TCM annotation approval and signal selection", "Exact Y approval; existing suffix cleanup; largest total across matched study, QC and blank acquisitions")
-    } else {
-      names <- clean_feature_names(features)
+    }
+    # Like the supplied cleanup function and Processing, remove all-missing
+    # rows before shared adduct cleanup. Zero remains a measured value here.
+    all_missing <- rowSums(!is.na(x)) == 0L
+    removed_na <- data.frame(Compound = features[all_missing], x[all_missing, , drop = FALSE], check.names = FALSE)
+    cleanup_exclusions <- rbind(cleanup_exclusions,
+      data.frame(Compound = features[all_missing], Reason = rep("All matched-study measurements missing", sum(all_missing))))
+    x <- x[!all_missing, , drop = FALSE]; features <- features[!all_missing]
+    note("All-missing features removed", as.character(sum(all_missing)))
+    if (!s$annotation) {
+      opts <- default_settings()
+      opts$data_type <- if (review$method %in% c("TCMU", "TCM", "SCFA")) "metabolomics" else "lipidomics"
+      names <- clean_feature_names(features, opts)
       feature_audit <- data.frame(Original = features, Feature = names$cleaned)
       features <- names$cleaned
       note("Feature name cleanup")
@@ -226,6 +257,7 @@ stitch_preprocess <- function(review, ids, settings, notes_path = NULL) {
   note("Within-method normalization", s$normalization)
   list(x = x, before_normalization = before, imputed = imputed, settings = s,
     method = review$method, audit = audit, feature_audit = feature_audit,
+    cleanup_exclusions = cleanup_exclusions, removed_na = removed_na,
     factors = data.frame(MLS = ids, Multiplier = unname(factors)),
     features = data.frame(Feature = features, Class = stitch_feature_class(features)))
 }

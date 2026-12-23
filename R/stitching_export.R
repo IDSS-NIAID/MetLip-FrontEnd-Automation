@@ -14,6 +14,8 @@ stitch_export_tables <- function(r) {
     z <- r$preprocessing[[i]]; prefix <- paste0("method_", i, "_")
     tables[[paste0(prefix, "processing_audit")]] <- z$audit
     tables[[paste0(prefix, "feature_selection")]] <- z$feature_audit
+    tables[[paste0(prefix, "cleanup_exclusions")]] <- z$cleanup_exclusions %||% data.frame(Compound = character(), Reason = character())
+    tables[[paste0(prefix, "removed_NA_metab_list")]] <- z$removed_na %||% data.frame(Compound = character())
     tables[[paste0(prefix, "settings")]] <- report_setting_values(z$settings)
     tables[[paste0(prefix, "within_method_factors")]] <- z$factors
     tables[[paste0(prefix, "prepared_data")]] <- data.frame(Compound = rownames(z$x), z$x, check.names = FALSE)
