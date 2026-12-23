@@ -1,12 +1,12 @@
-# Merge and Connect deployment: 2.8.1
+# Merge and Connect deployment: 2.8.2
 
-The package and deployment environment target **2.8.1**, including all four
+The package and deployment environment target **2.8.2**, including all four
 Shiny tabs. MetLip Processing keeps its independent v2.6.0 component label.
 This document describes release preparation; no merge or deployment is implied.
 
 `renv.lock` and `DEPENDENCIES.csv` are historical 2.6.0 records from an earlier
 local candidate. That lock references a local archive that is not shipped here
-and records R 4.6.1. Do not restore it as the 2.8.1 release environment or change
+and records R 4.6.1. Do not restore it as the 2.8.2 release environment or change
 its version fields to imply validation. Regenerate both files from the exact
 installation validated for this release. The old `integration/phase*` workspace
 and its evidence are not present in this checkout.
@@ -18,10 +18,18 @@ builds. Its helper scripts validate dependency versions and GitHub provenance.
 
 ## Local validation status (2026-12-23)
 
-Version 2.8.1 standardizes the Stitching metadata header
+Version 2.8.2 retains acquired sample names in method-prefixed metadata columns
+and excludes those names from shared-sample conflict checks. Regression coverage
+includes 81 paired samples with different acquired names, automatic readiness,
+preserved names in report-bundle metadata, retained-acquisition filtering,
+generated-column collisions and genuine treatment-group conflicts.
+All 268 Stitching checks passed under R 4.6.2 with no failures, warnings or
+skips. Full package, browser acceptance and deployment validation remain pending.
+
+Version 2.8.1 standardized the Stitching metadata header
 `Acquired Sample ID (blank if new)` to `Acquired Sample ID` and prefers the
 standardized column for acquired-ID selection. ID values remain unchanged;
-rename collisions produce an import error. Metadata-conflict handling is unchanged.
+rename collisions produce an import error.
 The updated Stitching suites passed 250 checks under R 4.6.2 with no failures,
 warnings or skips, including CSV, TXT and Excel header-normalization coverage.
 
@@ -39,7 +47,7 @@ all six affected Processing files match their original committed contents.
 Previous package-check results therefore do not describe the final release tree.
 Re-run release validation before deployment. Processing retains its existing
 v2.6.0 result provenance; two existing assertions expecting the package version
-will report a mismatch with package version 2.8.1. The non-ASCII source warning
+will report a mismatch with package version 2.8.2. The non-ASCII source warning
 may also recur. No Processing behavior or tests were changed to suppress these
 findings. The Stitching `tail()` namespace correction is retained.
 
@@ -81,7 +89,7 @@ remotes::install_deps(dependencies = TRUE, upgrade = "never")
 devtools::test()
 rcmdcheck::rcmdcheck(args = "--as-cran", error_on = "warning")
 devtools::install(dependencies = FALSE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.8.1")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.8.2")
 options(shiny.maxRequestSize = 100 * 1024^2)
 MetLipAutomation::load_MetLip_FrontEnd()
 ```
@@ -120,7 +128,7 @@ install.packages(c("renv", "remotes", "rsconnect", "quarto", "knitr",
 remotes::install_github(
   paste0("IDSS-NIAID/MetLip-FrontEnd-Automation@", sha),
   lib = release_lib, dependencies = TRUE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.8.1")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.8.2")
 stopifnot(identical(packageDescription("MetLipAutomation")$RemoteSha, sha))
 ```
 
@@ -178,7 +186,7 @@ restore the previous production bundle and investigate before promotion.
 
 ## Acceptance checklist
 
-- Confirm all four tabs load from the installed 2.8.1 package, including the
+- Confirm all four tabs load from the installed 2.8.2 package, including the
   Stitching version badge and installed CSS/report resources.
 - TAS and Sequence: confirm sample retrieval and confirmation in the designated
   test workflow, upload an acquired-samples workbook, assign matrices and export

@@ -68,7 +68,8 @@ test_that("Stitching reviews files in order and automatically pairs distinct acq
 test_that("metadata conflicts still require explicit choices after both files are confirmed", {
   paths <- vapply(seq_len(3), function(i) tempfile(), character(1))
   on.exit(unlink(paths))
-  utils::write.csv(data.frame(MLA = c("a1", "b1"), MLS = "S1", Group = c("C", "T")),
+  utils::write.csv(data.frame(MLA = c("a1", "b1"), MLS = "S1", Group = c("C", "T"),
+    `Acquired Sample Name` = c("TBL acquisition", "LM acquisition"), check.names = FALSE),
     paths[1], row.names = FALSE)
   writeLines(c("Compound,a1", "F1,20000"), paths[2])
   writeLines(c("Compound,b1", "F1,30000"), paths[3])
@@ -84,9 +85,12 @@ test_that("metadata conflicts still require explicit choices after both files ar
     session$setInputs(apply_review = 2)
     expect_false(output$analysis_ready)
     expect_length(state$matched$metadata$conflicts, 1)
+    expect_identical(state$matched$metadata$conflicts[[1]]$Field, "Group")
     session$setInputs(conflict_1 = "C", confirm_samples = 1)
     expect_true(output$analysis_ready)
     expect_identical(state$ready$resolved_metadata$Group, "C")
+    expect_identical(state$ready$resolved_metadata[["TBL_Acquired Sample Name"]], "TBL acquisition")
+    expect_identical(state$ready$resolved_metadata[["LM_Acquired Sample Name"]], "LM acquisition")
     session$setInputs(conflict_1 = "T")
     expect_false(output$analysis_ready)
     session$setInputs(confirm_samples = 2)
@@ -94,9 +98,43 @@ test_that("metadata conflicts still require explicit choices after both files ar
   })
 })
 
+test_that("81 different acquisition names per method do not block automatic pairing", {
+  paths <- vapply(seq_len(3), function(i) tempfile(), character(1))
+  on.exit(unlink(paths))
+  ids <- paste0("MLS_", seq_len(81))
+  a <- paste0("a", seq_len(82)); b <- paste0("b", seq_len(81))
+  labels <- paste("Acquisition", c(a, b))
+  utils::write.csv(data.frame(MLA = c(a, b), MLS = c(ids, "MLS25_013721", ids),
+    `Acquired Sample Name` = labels, Group = "Study", check.names = FALSE), paths[1], row.names = FALSE)
+  writeLines(c(paste(c("Compound", a), collapse = "\t"),
+    paste(c("F1", rep(20000, length(a))), collapse = "\t")), paths[2])
+  writeLines(c(paste(c("Compound", b), collapse = "\t"),
+    paste(c("F1", rep(30000, length(b))), collapse = "\t")), paths[3])
+  shiny::testServer(stitching_server, {
+    session$setInputs(shared_metadata = list(name = "shared.csv", datapath = paths[1]),
+      `a-peak` = list(name = "a.txt", datapath = paths[2]), `a-method` = "TBL",
+      `b-peak` = list(name = "b.txt", datapath = paths[3]), `b-method` = "LM",
+      `a-id_column` = "MLA", `a-mls_column` = "MLS", `b-id_column` = "MLA", `b-mls_column` = "MLS")
+    session$setInputs(confirm_metadata = 1)
+    session$setInputs(review_a = 1)
+    session$setInputs(apply_review = 1)
+    session$setInputs(review_b = 1)
+    session$setInputs(apply_review = 2)
+    expect_true(output$analysis_ready)
+    expect_identical(state$ready$ids, ids)
+    expect_identical(state$ready$only_a, "MLS25_013721")
+    expect_length(state$matched$metadata$conflicts, 0)
+    expect_null(output$metadata_review)
+    expect_identical(state$ready$resolved_metadata[["TBL_Acquired Sample Name"]], labels[1:81])
+    expect_identical(state$ready$resolved_metadata[["LM_Acquired Sample Name"]], labels[83:163])
+    expect_identical(state$ready$resolved_metadata$Group, rep("Study", 81))
+    expect_false("Acquired Sample Name" %in% names(state$ready$resolved_metadata))
+  })
+})
+
 test_that("Stitching exposes staged uploads without retired or raw-B questions", {
   html <- as.character(stitching_ui("stitch"))
-  expect_match(html, "v2.8.1", fixed = TRUE)
+  expect_match(html, "v2.8.2", fixed = TRUE)
   expect_match(html, "output.active_a", fixed = TRUE)
   expect_match(html, "output.active_b", fixed = TRUE)
   expect_match(html, "output.analysis_ready", fixed = TRUE)

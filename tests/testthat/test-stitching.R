@@ -45,6 +45,24 @@ test_that("conflicting acquired-ID mappings and metadata are resolved explicitly
   expect_equal(stitch_apply_metadata(meta, "different")$metadata$Condition[1], "different")
 })
 
+test_that("method-specific acquisition names preserve selected rows and uploaded columns", {
+  a <- stitch_test_review("TBL"); b <- stitch_test_review("LM")
+  a$metadata[["Acquired Sample Name"]] <- paste0("A", 1:6)
+  b$metadata[["acquired_sample_name"]] <- paste0("B", 1:6)
+  a$metadata[["TBL_Acquired Sample Name"]] <- "Existing attribute"
+  a$samples$Decision[1] <- "exclude"
+  a$metadata[["Acquired Sample Name"]][2] <- NA_character_
+  extra <- a$metadata[3, ]; extra[["Acquired Sample Name"]] <- "Alternative A3"
+  a$metadata <- rbind(a$metadata, extra)
+  review <- stitch_metadata_review(list(a, b), paste0("MLS_", c(3, 1, 2)))
+  expect_length(review$conflicts, 0)
+  meta <- stitch_apply_metadata(review)$metadata
+  expect_identical(meta$MLS, paste0("MLS_", c(3, 1, 2)))
+  expect_identical(meta[["TBL_Acquired Sample Name"]], c("Existing attribute", NA_character_, "Existing attribute"))
+  expect_identical(meta[["TBL_Acquired Sample Name.1"]], c("A3 | Alternative A3", NA_character_, NA_character_))
+  expect_identical(meta[["LM_acquired_sample_name"]], c("B3", "B1", "B2"))
+})
+
 test_that("wide import preserves duplicate occurrences and both orientations", {
   file <- tempfile(fileext = ".csv"); on.exit(unlink(file))
   writeLines(c("Compound,MLA1,MLA1", "F1,10,20", "F2,30,40"), file)
@@ -173,12 +191,16 @@ test_that("report bundle embeds a portable snapshot and replays the selected sti
     ranking = data.frame(), evidence = data.frame(), transform = "none", scaling = "unit", overlap = "B",
     overrides = stats::setNames(rep("B", 8), ans$shared), rationale = "Reviewed", color = "", shape = "", axes = c("PC1", "PC2"),
     final = stitch_finalize(ans$data, ans$shared, "B"), final_pca = ans$data$pca,
-    metadata = data.frame(MLS = colnames(a$x)), metadata_audit = data.frame(), acquisitions = data.frame(),
+    metadata = data.frame(MLS = colnames(a$x), `TBL_Acquired Sample Name` = paste0("TBL_", 1:6),
+      `LM_Acquired Sample Name` = paste0("LM_", 1:6), check.names = FALSE),
+    metadata_audit = data.frame(), acquisitions = data.frame(),
     unmatched = data.frame(), provenance = data.frame(), preprocessing = list(a, b), plots = list())
   r$final_pca <- stitch_fit_pca(r$final)
   r$plots <- stitch_pca_plots(r$final_pca, r$metadata)
   folder <- tempfile(); dir.create(folder); on.exit(unlink(folder, recursive = TRUE))
   stitch_write_report_bundle(r, folder)
+  exported_metadata <- utils::read.csv(file.path(folder, "tables", "sample_metadata.csv"), check.names = FALSE)
+  expect_identical(exported_metadata, r$metadata)
   source <- readLines(file.path(folder, "report.qmd"))
   expect_true(any(grepl("unserialize", source)))
   expect_false(any(grepl("# EMBEDDED_STITCHING_SNAPSHOT", source)))

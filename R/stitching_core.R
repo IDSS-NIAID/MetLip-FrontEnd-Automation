@@ -119,29 +119,41 @@ stitch_resolve_acquisitions <- function(review, decisions) {
   review
 }
 
-# Conflicts are surfaced per field rather than taking the first metadata row.
+# Shared sample attributes are checked across methods. Acquisition names belong
+# to a method and are retained separately instead of being compared as attributes.
 stitch_metadata_review <- function(reviews, ids) {
   keys <- unique(unlist(lapply(reviews, function(r) setdiff(names(r$metadata), c(r$id_column, r$mls_column)))))
   keys <- setdiff(keys, c("MLS", "Dataset", "Method", "Occurrence"))
+  acquisition_names <- keys[normalize_label(keys) == "acquiredsamplename"]
+  keys <- setdiff(keys, acquisition_names)
+  metadata_values <- function(r, id, key) {
+    if (!key %in% names(r$metadata)) return(character())
+    retained <- r$samples[r$samples$Decision == "keep" & r$samples$MLS == id, , drop = FALSE]
+    rows <- if (r$id_type == "MLS") r$metadata[[r$mls_column]] == id else
+      r$metadata[[r$mls_column]] == id & r$metadata[[r$id_column]] %in% retained$Input_ID
+    values <- as.character(r$metadata[[key]][which(rows)])
+    unique(values[!is.na(values) & !trimws(values) %in% c("", "NA", "N/A")])
+  }
   out <- data.frame(MLS = ids, stringsAsFactors = FALSE)
   conflicts <- list(); k <- 0L
   for (key in keys) {
     out[[key]] <- NA_character_
     for (i in seq_along(ids)) {
-      values <- unlist(lapply(reviews, function(r) {
-        if (!key %in% names(r$metadata)) return(character())
-        retained <- r$samples[r$samples$Decision == "keep" & r$samples$MLS == ids[i], , drop = FALSE]
-        rows <- if (r$id_type == "MLS") r$metadata[[r$mls_column]] == ids[i] else
-          r$metadata[[r$mls_column]] == ids[i] & r$metadata[[r$id_column]] %in% retained$Input_ID
-        as.character(r$metadata[[key]][which(rows)])
-      }), use.names = FALSE)
-      values <- unique(values[!is.na(values) & !trimws(values) %in% c("", "NA", "N/A")])
+      values <- unique(unlist(lapply(reviews, metadata_values, id = ids[i], key = key), use.names = FALSE))
       if (length(values) == 1L) out[[key]][i] <- values
       if (length(values) > 1L) {
         k <- k + 1L
         conflicts[[k]] <- list(MLS = ids[i], Field = key, Choices = values)
       }
     }
+  }
+  for (r in reviews) for (key in intersect(acquisition_names, names(r$metadata))) {
+    # Preserve uploaded fields even if they already use the generated label.
+    column <- utils::tail(make.unique(c(names(out), paste0(r$method, "_", key))), 1L)
+    out[[column]] <- vapply(ids, function(id) {
+      values <- metadata_values(r, id, key)
+      if (length(values)) paste(values, collapse = " | ") else NA_character_
+    }, character(1))
   }
   list(metadata = out, conflicts = conflicts)
 }
