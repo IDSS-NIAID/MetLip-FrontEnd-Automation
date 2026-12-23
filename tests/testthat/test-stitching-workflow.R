@@ -96,7 +96,7 @@ test_that("metadata conflicts still require explicit choices after both files ar
 
 test_that("Stitching exposes staged uploads without retired or raw-B questions", {
   html <- as.character(stitching_ui("stitch"))
-  expect_match(html, "v2.8.0", fixed = TRUE)
+  expect_match(html, "v2.8.1", fixed = TRUE)
   expect_match(html, "output.active_a", fixed = TRUE)
   expect_match(html, "output.active_b", fixed = TRUE)
   expect_match(html, "output.analysis_ready", fixed = TRUE)

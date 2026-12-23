@@ -1,3 +1,23 @@
+test_that("Stitching standardizes the acquired-ID metadata header without changing IDs", {
+  paths <- vapply(seq_len(3), function(i) tempfile(fileext = c(".csv", ".txt", ".xlsx")[i]), character(1))
+  on.exit(unlink(paths))
+  d <- data.frame(`Acquired Sample Name` = c("Method A sample", "Method B sample"),
+    `Acquired Sample ID (blank if new)` = c("0001", "0002"),
+    `Submitted Sample ID` = c("S1", "S1"), check.names = FALSE)
+  utils::write.csv(d, paths[1], row.names = FALSE)
+  utils::write.table(d, paths[2], sep = "\t", row.names = FALSE)
+  writexl::write_xlsx(list(Metadata = d), paths[3])
+  for (path in paths) {
+    actual <- stitch_read_metadata_table(path, basename(path))
+    expect_identical(names(actual), c("Acquired Sample Name", "Acquired Sample ID", "Submitted Sample ID"))
+    expect_identical(actual[["Acquired Sample ID"]], c("0001", "0002"))
+  }
+  # A second acquired-ID column must not be silently overwritten.
+  d[["Acquired Sample ID"]] <- c("other1", "other2")
+  utils::write.csv(d, paths[1], row.names = FALSE)
+  expect_error(stitch_read_metadata_table(paths[1], basename(paths[1])), "unique after standardizing")
+})
+
 test_that("CSV, TXT and Excel peak imports preserve occurrences and annotations", {
   directory <- tempfile(); dir.create(directory)
   on.exit(unlink(directory, recursive = TRUE))

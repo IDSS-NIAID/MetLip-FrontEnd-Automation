@@ -68,7 +68,7 @@ stitch_dataset_server <- function(id, shared_metadata, default_method, default_n
     })
     metadata <- shiny::reactive({
       u <- upload(); shiny::req(u)
-      read_metadata_table(u$datapath, u$name, stitch_upload_delimiter(u$name), shared_sheet())
+      stitch_read_metadata_table(u$datapath, u$name, shared_sheet())
     })
     shiny::observeEvent(metadata(), {
       columns <- names(metadata()); labels <- normalize_label(columns)
@@ -76,7 +76,7 @@ stitch_dataset_server <- function(id, shared_metadata, default_method, default_n
         matches <- which(grepl(pattern, labels)); if (length(matches)) columns[matches[1L]] else fallback
       }
       shiny::updateSelectInput(session, "id_column", choices = columns,
-        selected = guess("acquired|acquisition|^mla", columns[1L]))
+        selected = if ("Acquired Sample ID" %in% columns) "Acquired Sample ID" else guess("acquired|acquisition|^mla", columns[1L]))
       shiny::updateSelectInput(session, "mls_column", choices = columns,
         selected = guess("submitted.*id|^mls", columns[1L]))
     })
@@ -100,7 +100,7 @@ stitching_ui <- function(id) {
   ui <- shiny::div(class = "metlip-processing metlip-stitching", id = ns("container"), `data-metlip-prefix` = ns(""),
     shiny::div(class = "app-header", shiny::h1("Omics Stitching"),
       shiny::p("Review sample identities, prepare two methods, and scale and bind their measurements."),
-      shiny::span(class = "app-version", "v2.8.0")),
+      shiny::span(class = "app-version", "v2.8.1")),
     shiny::sidebarLayout(
       shiny::sidebarPanel(width = 3,
         shiny::textInput(ns("title"), "Project / report title", "Omics stitching diagnostics"),

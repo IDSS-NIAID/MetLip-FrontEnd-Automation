@@ -4,6 +4,15 @@ stitch_upload_delimiter <- function(name) {
   if (tolower(tools::file_ext(name)) %in% c("txt", "tsv")) "\t" else ","
 }
 
+stitch_read_metadata_table <- function(path, name, sheet = 1) {
+  d <- read_metadata_table(path, name, stitch_upload_delimiter(name), sheet)
+  rename <- normalize_label(names(d)) == "acquiredsampleidblankifnew"
+  names(d)[rename] <- "Acquired Sample ID"
+  if (anyDuplicated(names(d)))
+    stop("Metadata headers must be unique after standardizing Acquired Sample ID. Keep only one acquired-ID column.")
+  d
+}
+
 stitch_peak_is_excel <- function(name) {
   tolower(tools::file_ext(name)) %in% c("xlsx", "xls")
 }
