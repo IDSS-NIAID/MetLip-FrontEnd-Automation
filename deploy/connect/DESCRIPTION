@@ -9,5 +9,6 @@ Imports:
     knitr,
     plotly,
     quarto,
+    ragg,
     renv,
     rmarkdown

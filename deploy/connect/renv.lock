@@ -1,6 +1,6 @@
 {
   "R": {
-    "Version": "4.6.1",
+    "Version": "4.6.2",
     "Repositories": [
       {
         "Name": "CRAN",
@@ -17,20 +17,25 @@
     },
     "GGally": {
       "Package": "GGally",
-      "Version": "2.4.0",
+      "Version": "2.5.0",
       "Source": "Repository",
       "Repository": "CRAN"
     },
     "MetLipAutomation": {
       "Package": "MetLipAutomation",
-      "Version": "2.6.0",
-      "Source": "Local",
-      "RemoteType": "local",
-      "RemoteUrl": "renv/cellar/MetLipAutomation_2.6.0.tar.gz",
+      "Version": "2.12.5",
+      "Source": "GitHub",
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "IDSS-NIAID",
+      "RemoteRepo": "MetLip-FrontEnd-Automation",
+      "RemoteRef": "a939c664928933e9f1a98086b39bd96a897189c4",
+      "RemoteSha": "a939c664928933e9f1a98086b39bd96a897189c4",
       "Requirements": [
         "dplyr",
         "DT",
         "fishualize",
+        "GGally",
         "ggplot2",
         "ggsci",
         "grDevices",
@@ -42,6 +47,7 @@
         "jsonlite",
         "lubridate",
         "magrittr",
+        "plotly",
         "purrr",
         "qcdrift",
         "R",
@@ -167,7 +173,13 @@
     },
     "curl": {
       "Package": "curl",
-      "Version": "8.0.0",
+      "Version": "8.1.0",
+      "Source": "Repository",
+      "Repository": "CRAN"
+    },
+    "data.table": {
+      "Package": "data.table",
+      "Version": "1.18.6.1",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -323,7 +335,7 @@
     },
     "jose": {
       "Package": "jose",
-      "Version": "2.0.0",
+      "Version": "3.0.0",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -341,7 +353,7 @@
     },
     "knitr": {
       "Package": "knitr",
-      "Version": "1.51",
+      "Version": "1.52",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -377,7 +389,7 @@
     },
     "litedown": {
       "Package": "litedown",
-      "Version": "0.11",
+      "Version": "1.0",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -395,7 +407,7 @@
     },
     "markdown": {
       "Package": "markdown",
-      "Version": "2.0",
+      "Version": "2.1",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -413,7 +425,7 @@
     },
     "openssl": {
       "Package": "openssl",
-      "Version": "2.4.2",
+      "Version": "3.0.0",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -438,6 +450,12 @@
     "pkgconfig": {
       "Package": "pkgconfig",
       "Version": "2.0.3",
+      "Source": "Repository",
+      "Repository": "CRAN"
+    },
+    "plotly": {
+      "Package": "plotly",
+      "Version": "4.12.1",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -491,12 +509,18 @@
       "RemoteHost": "api.github.com",
       "RemoteUsername": "Hood-BIFX",
       "RemoteRepo": "qcdrift",
-      "RemoteRef": "HEAD",
+      "RemoteRef": "d4cc6399e0ed54748d787290494d0118a0ab9c2c",
       "RemoteSha": "d4cc6399e0ed54748d787290494d0118a0ab9c2c"
     },
     "quarto": {
       "Package": "quarto",
       "Version": "1.5.1",
+      "Source": "Repository",
+      "Repository": "CRAN"
+    },
+    "ragg": {
+      "Package": "ragg",
+      "Version": "1.5.2",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -520,7 +544,7 @@
     },
     "renv": {
       "Package": "renv",
-      "Version": "1.2.4",
+      "Version": "1.3.1",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -562,7 +586,7 @@
     },
     "shiny": {
       "Package": "shiny",
-      "Version": "1.14.0",
+      "Version": "1.15.0",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -608,6 +632,18 @@
       "Source": "Repository",
       "Repository": "CRAN"
     },
+    "systemfonts": {
+      "Package": "systemfonts",
+      "Version": "1.3.2",
+      "Source": "Repository",
+      "Repository": "CRAN"
+    },
+    "textshaping": {
+      "Package": "textshaping",
+      "Version": "1.0.5",
+      "Source": "Repository",
+      "Repository": "CRAN"
+    },
     "tibble": {
       "Package": "tibble",
       "Version": "3.3.1",
@@ -634,7 +670,7 @@
     },
     "tinytex": {
       "Package": "tinytex",
-      "Version": "0.60",
+      "Version": "0.61",
       "Source": "Repository",
       "Repository": "CRAN"
     },
@@ -656,6 +692,12 @@
       "Source": "Repository",
       "Repository": "CRAN"
     },
+    "watcher": {
+      "Package": "watcher",
+      "Version": "0.2.3",
+      "Source": "Repository",
+      "Repository": "CRAN"
+    },
     "withr": {
       "Package": "withr",
       "Version": "3.0.3",
@@ -670,7 +712,7 @@
     },
     "xfun": {
       "Package": "xfun",
-      "Version": "0.60",
+      "Version": "0.62",
       "Source": "Repository",
       "Repository": "CRAN"
     },

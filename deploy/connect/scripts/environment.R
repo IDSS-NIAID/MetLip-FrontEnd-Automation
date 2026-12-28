@@ -4,7 +4,13 @@ check_environment <- function(project, library, github_sha = NULL) {
   if (as.character(getRversion()) != lock$R$Version)
     stop("Use the recorded R version: ", lock$R$Version)
   .libPaths(c(normalizePath(library, mustWork = TRUE), .Library), include.site = FALSE)
-  roots <- c("MetLipAutomation", "quarto", "knitr", "rmarkdown", "htmltools", "renv")
+  roots <- trimws(sub("[(].*", "", unlist(strsplit(
+    read.dcf(file.path(project, "DESCRIPTION"))[1L, "Imports"], ","))))
+  # A clean restore must stand on its own, without silently borrowing packages
+  # from the developer's R installation or another project library.
+  target <- installed.packages(lib.loc = library, noCache = TRUE)
+  missing <- setdiff(names(lock$Packages), rownames(target))
+  if (length(missing)) stop("Locked packages missing from deployment library: ", paste(missing, collapse = ", "))
   db <- installed.packages()
   required <- unique(c(roots, unlist(tools::package_dependencies(roots, db = db, recursive = TRUE))))
   if (any(!required %in% rownames(db))) stop("The deployment dependency closure is incomplete.")
@@ -12,9 +18,9 @@ check_environment <- function(project, library, github_sha = NULL) {
   if (any(!required %in% names(lock$Packages))) stop("The lockfile omits runtime/report dependencies.")
   for (name in names(lock$Packages)) {
     record <- lock$Packages[[name]]
-    path <- find.package(name, quiet = TRUE)
+    path <- find.package(name, lib.loc = library, quiet = TRUE)
     if (!length(path)) stop("Missing locked package: ", name)
-    desc <- packageDescription(name)
+    desc <- packageDescription(name, lib.loc = library)
     if (desc$Version != record$Version) stop("Locked version mismatch: ", name)
     if (identical(record$Source, "GitHub")) {
       for (field in c("RemoteSha", "RemoteUsername", "RemoteRepo"))

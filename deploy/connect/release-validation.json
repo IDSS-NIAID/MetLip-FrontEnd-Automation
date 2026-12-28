@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "validation_date": "2026-12-28",
+  "application": {
+    "package": "MetLipAutomation",
+    "version": "2.12.5",
+    "source": "GitHub",
+    "repository": "IDSS-NIAID/MetLip-FrontEnd-Automation",
+    "commit": "a939c664928933e9f1a98086b39bd96a897189c4"
+  },
+  "environment": {
+    "R": "4.6.2",
+    "platform": "x86_64-w64-mingw32",
+    "quarto_cli": "1.6.37",
+    "locked_packages": 113,
+    "qcdrift_commit": "d4cc6399e0ed54748d787290494d0118a0ab9c2c",
+    "ragg": "1.5.2"
+  },
+  "validation": {
+    "exact_github_install": true,
+    "empty_library_restore": true,
+    "all_locked_versions_and_sources_verified": true,
+    "missing_library_rejected": true,
+    "wrong_revision_rejected": true,
+    "wrong_application_version_rejected": true,
+    "snapshot_reproduced_from_restored_library": true,
+    "http_startup": {
+      "http_status": 200,
+      "tas": true,
+      "sequence": true,
+      "processing": true,
+      "stitching": true,
+      "version": true,
+      "example_button": true
+    },
+    "html_reports": {
+      "lipidomics": "passed",
+      "metabolomics": "passed",
+      "stitching": "passed"
+    },
+    "stitching_example_samples": 81,
+    "full_tests": {
+      "test_cases": 90,
+      "passed_assertions": 1672,
+      "failed_assertions": 2,
+      "errors": 0,
+      "skipped_cases": 1,
+      "warnings": 0,
+      "failure_location": "tests/testthat/test-processing-blanks.R:117",
+      "failure_reason": "Two assertions compare Processing component provenance 2.6.0 with overall package version 2.12.5.",
+      "skipped_reason": "Node executable unavailable for one browser-measurement unit test."
+    },
+    "stitching_tests": {
+      "passed_assertions": 532,
+      "failed_assertions": 0,
+      "errors": 0
+    },
+    "package_check": {
+      "arguments": ["--as-cran", "--no-manual", "--no-tests"],
+      "tests_run_separately": true,
+      "errors": 0,
+      "warnings": 2,
+      "notes": 3,
+      "warning_findings": ["Non-ASCII characters in existing R code", "CRAN index inaccessible during test-dependency inspection"],
+      "note_findings": ["DESCRIPTION conventions", "Unused Imports", "Existing global-variable bindings"]
+    }
+  },
+  "release_status": "dependency_snapshot_verified_release_acceptance_pending",
+  "pending": ["Review or resolve the Processing version assertions", "Review package-check warnings and notes", "Restore/test on the target Connect operating system with R 4.6.2 and Quarto available", "Complete staging browser and designated TAS acceptance"],
+  "deployed": false,
+  "dashboard_code_changed": false,
+  "local_evidence": ".release/deployment-2.12.5-a939c664 (generated artifacts, not part of the deployment)"
+}

@@ -5,9 +5,12 @@ project <- normalizePath(args[1L], mustWork = TRUE)
 library <- normalizePath(args[2L], mustWork = TRUE)
 .libPaths(c(library, .libPaths()))
 options(repos = c(CRAN = "https://cloud.r-project.org"))
-roots <- trimws(unlist(strsplit(read.dcf(file.path(project, "DESCRIPTION"))[1L, "Imports"], ",")))
+project_desc <- read.dcf(file.path(project, "DESCRIPTION"))[1L, ]
+roots <- trimws(sub("[(].*", "", unlist(strsplit(project_desc[["Imports"]], ","))))
 desc <- packageDescription("MetLipAutomation", lib.loc = library)
 stopifnot(!is.na(desc$Package), desc$Package == "MetLipAutomation")
+if (!identical(desc$Version, unname(project_desc[["Version"]])))
+  stop("Installed application version does not match the deployment DESCRIPTION.")
 if (args[3L] == "github") {
   stopifnot(length(args) == 4L, grepl("^[0-9a-f]{40}$", args[4L]),
     identical(desc$RemoteSha, args[4L]), identical(desc$RemoteUsername, "IDSS-NIAID"),

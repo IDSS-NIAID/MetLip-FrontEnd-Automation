@@ -23,7 +23,7 @@ The repository contains:
 
 ## Requirements and installation
 
-The package requires **R 4.4 or later**. The checked-in deployment lockfile is a historical 2.6.0 local snapshot recording **R 4.6.1**; it has not been regenerated or validated for 2.12.5. Select an available supported R runtime on the target host and regenerate the lockfile from the tested installation before deploying. `qcdrift` is pinned to `Hood-BIFX/qcdrift@d4cc6399e0ed54748d787290494d0118a0ab9c2c`. Report R packages are declared in the package's `Suggests` and explicitly included in the deployment environment: `quarto`, `knitr`, `rmarkdown` and `htmltools`.
+The package requires **R 4.4 or later**. The deployment lockfile pins application version **2.12.5** to GitHub commit `a939c664928933e9f1a98086b39bd96a897189c4`, with **113 runtime/report packages** recorded under **R 4.6.2** and verified by an isolated clean restore. Lipidomics, metabolomics and Stitching reports rendered from that environment. Two existing Processing version assertions and package-check findings remain open; review the [release validation record](deploy/connect/release-validation.json) before staging. Confirm the recorded R version is available on the target host. `qcdrift` is pinned to `Hood-BIFX/qcdrift@d4cc6399e0ed54748d787290494d0118a0ab9c2c`. Report R packages are declared in the package's `Suggests` and explicitly included in the deployment environment: `quarto`, `knitr`, `rmarkdown` and `htmltools`.
 
 From the repository root, install dependencies and the local package with a supported R runtime:
 

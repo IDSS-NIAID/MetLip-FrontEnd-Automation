@@ -18,6 +18,12 @@ if (local_candidate) {
 # from an unrelated directory. A local archive is installed by R directly;
 # renv handles remotely restorable dependencies and the future GitHub package.
 setwd(project)
+# Activate renv's base-package sandbox before comparing libraries. Otherwise
+# third-party packages installed in R's own library can mask an empty target.
+Sys.setenv(RENV_PATHS_SANDBOX = file.path(project, "renv", "sandbox"),
+  RENV_PATHS_CACHE = file.path(project, "renv", "cache"),
+  RENV_CONFIG_SANDBOX_ENABLED = "TRUE")
+renv::load(project = project, quiet = TRUE)
 renv::restore(project = project, library = library,
   exclude = if (local_candidate) "MetLipAutomation" else NULL, prompt = FALSE)
 if (local_candidate) utils::install.packages(archive, repos = NULL, type = "source", lib = library)

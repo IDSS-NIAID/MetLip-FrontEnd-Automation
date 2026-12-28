@@ -4,12 +4,18 @@ The package and deployment environment target **2.12.5**, including all four
 Shiny tabs. MetLip Processing keeps its independent v2.6.0 component label.
 This document describes release preparation; no merge or deployment is implied.
 
-`renv.lock` and `DEPENDENCIES.csv` are historical 2.6.0 records from an earlier
-local candidate. That lock references a local archive that is not shipped here
-and records R 4.6.1. Do not restore it as the 2.12.5 release environment or change
-its version fields to imply validation. Regenerate both files from the exact
-installation validated for this release. The old `integration/phase*` workspace
-and its evidence are not present in this checkout.
+`renv.lock` and `DEPENDENCIES.csv` record 113 runtime/report packages for
+MetLipAutomation **2.12.5**, installed from GitHub commit
+`a939c664928933e9f1a98086b39bd96a897189c4` using **R 4.6.2**.
+The qcdrift dependency remains pinned to
+`d4cc6399e0ed54748d787290494d0118a0ab9c2c`. There are no local-archive package
+records. The complete lock was restored into a second, empty library and all
+locked versions and GitHub provenance were verified.
+
+This is a validated dependency snapshot, not production-release approval.
+Full tests still report two Processing component-version assertion failures;
+package-check warnings/notes and target-host/browser acceptance need review.
+See `release-validation.json` and the release validation section below.
 
 The installed package contains the dashboard, browser resources, Stitching replay
 helper and report templates. `app.R` sets the 100 MiB upload limit and calls
@@ -17,6 +23,36 @@ helper and report templates. `app.R` sets the 100 MiB upload limit and calls
 builds. Its helper scripts validate dependency versions and GitHub provenance.
 
 ## Local validation status (2026-12-28)
+
+### Dependency snapshot refresh
+
+- Application version remains 2.12.5; this change updates deployment metadata
+  and helpers without changing dashboard or Processing behavior.
+- Installed the exact merged GitHub revision above and recorded its actual
+  runtime dependencies. The report renderer ragg is an explicit deployment root.
+- Restored all 113 packages into a second library using renv's base-package
+  sandbox. This prevents packages installed in R's own library from concealing
+  an incomplete restore. Validation also rejects empty libraries and wrong SHAs.
+- The restored app served HTTP 200 with all four dashboard tabs, version 2.12.5
+  and the Charge with example data button. No live TAS records were changed.
+- Lipidomics, metabolomics and full Stitching HTML reports rendered using the
+  restored environment. Stitching retained the 81-sample example, final result
+  and all three ranked handles. Quarto CLI 1.6.37 was available locally.
+- Full installed-package tests: 1,672 assertions passed, two failed, zero test
+  errors/warnings, and one Node-dependent browser-unit test was skipped.
+  Both failures are at `test-processing-blanks.R:117`: Processing deliberately
+  reports component version 2.6.0, while those assertions expect package 2.12.5.
+  Neither the implementation nor these assertions was altered by this refresh.
+- R CMD check of the exact application source: zero errors, two warnings and
+  three notes (`--as-cran --no-manual --no-tests`; tests ran separately).
+  Warnings cover non-ASCII R source and unavailable CRAN index access during
+  the test-dependency check. Notes cover DESCRIPTION conventions, unused Imports
+  and existing global-variable binding checks. These findings remain open.
+- This validation ran on Windows. Live browser behavior, target Connect OS/R
+  availability, target-host restoration and staging acceptance remain pending.
+  No Connect deployment, publication, git commit or push was performed.
+
+### Application change history
 
 Version 2.12.5 renames the example button to **Charge with example data**.
 The example loading workflow is unchanged, and current usage documentation
@@ -336,7 +372,7 @@ establish Linux compatibility.
 After the exact revision and restored environment pass validation:
 
 ```text
-Rscript --vanilla /absolute/path/to/fresh-release-folder/scripts/write_manifest.R /absolute/path/to/fresh-release-folder /absolute/path/to/fresh-release-folder/library FULL_SHA
+Rscript --vanilla /absolute/path/to/fresh-release-folder/scripts/write_manifest.R /absolute/path/to/fresh-release-folder /absolute/path/to/restore-library FULL_SHA
 ```
 
 The helper checks the locked versions, full application SHA and qcdrift pin,
