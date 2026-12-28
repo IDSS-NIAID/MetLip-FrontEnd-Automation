@@ -29,6 +29,69 @@ test_that("ranked PCA views select the top three usable fits and retain full mod
   expect_equal(ncol(p$model$x), 8)
 })
 
+test_that("report selection retains candidate measurements and emits PCA plots", {
+  skip_if_not_installed("knitr")
+  f <- stitch_view_fixture()
+  r <- list(title = "PCA report", author = "Test", committed_at = "Recorded", route = "handle",
+    selection_mode = "manual", reference = "TCMU", second = "SCFA", handle = "Outside top three",
+    classes = character(), transform = "none", scaling = "unit", overlap = "B", color = "", shape = "",
+    metadata = f$metadata, preprocessing = list(), ranking = data.frame(), evidence = data.frame(),
+    final = list(x = matrix(1, 4, 15)), final_pca = list(error = "Final PCA must not be used for handle plots"),
+    diagnostic_pca = f$pca,
+    pca_views = lapply(1:3, function(i) list(rank = i, handle = paste0("H", i), pca = f$pca)))
+  folder <- tempfile(); dir.create(folder)
+  on.exit(unlink(folder, recursive = TRUE), add = TRUE)
+  previous_format <- knitr::opts_knit$get("rmarkdown.pandoc.to")
+  on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = previous_format), add = TRUE)
+  knitr::opts_knit$set(rmarkdown.pandoc.to = "html")
+  previous_chunks <- knitr::opts_chunk$get()
+  on.exit(knitr::opts_chunk$set(previous_chunks), add = TRUE)
+  knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+  for (mode in c("manual", "auto")) {
+    r$selection_mode <- mode
+    snapshot <- stitch_report_snapshot(r)
+    count <- if (mode == "manual") 1L else 3L
+    labels <- vapply(snapshot$views, `[[`, character(1), "label")
+    expect_identical(labels, if (mode == "manual") "Final selected result" else paste0("Rank ", 1:3, ": H", 1:3))
+    for (view in snapshot$views) {
+      expect_equal(nrow(view$loadings), nrow(f$pca$features))
+      expect_identical(view$loadings$Method, f$pca$features$Method)
+      expect_equal(as.matrix(view$scores[, view$pcs]), f$pca$model$x[, view$pcs], ignore_attr = TRUE)
+    }
+    qmd <- file.path(folder, paste0(mode, ".qmd"))
+    md <- file.path(folder, paste0(mode, ".md"))
+    stitch_write_qmd(r, qmd, snapshot)
+    # Reproduce metadata from newer knitr that older Quarto forwards as a cell
+    # wrapper. Wrapped rank headings otherwise disappear from HTML tabsets.
+    source <- readLines(qmd, warn = FALSE)
+    source <- sub("^```\\{r(.*)\\}$", "```{r\\1, original.code='compatibility regression'}", source)
+    writeLines(source, qmd)
+    withr::with_dir(folder, knitr::knit(qmd, output = md, quiet = TRUE, envir = new.env(parent = globalenv())))
+    text <- paste(readLines(md, warn = FALSE), collapse = "\n")
+    # Two pairs plots, two 2D plots and a scree plot, plus two 3D widgets per handle.
+    expect_length(regmatches(text, gregexpr("!\\[", text))[[1]], 5L * count)
+    expect_length(regmatches(text, gregexpr('class="plotly html-widget', text, fixed = TRUE))[[1]], 2L * count)
+    expect_false(grepl("Error in|Final PCA must not|At least two PCs|At least three PCs", text))
+    # Set this to the Quarto CLI path to verify the final HTML, where the
+    # compatibility bug occurs (plain knitr output still contains the plots).
+    quarto_cli <- Sys.getenv("METLIP_STITCHING_TEST_QUARTO", unset = "")
+    if (nzchar(quarto_cli)) {
+      output <- system2(quarto_cli, c("render", shQuote(qmd), "--to", "html"), stdout = TRUE, stderr = TRUE)
+      status <- attr(output, "status") %||% 0L
+      expect_equal(status, 0L, info = paste(output, collapse = "\n"))
+      if (status == 0L) {
+        skip_if_not_installed("xml2")
+        html <- xml2::read_html(sub("[.]qmd$", ".html", qmd))
+        sections <- xml2::xml_find_all(html, '//section[contains(@id,"pca")]')
+        expect_length(sections, 3L)
+        expect_identical(vapply(sections, function(section) length(xml2::xml_find_all(section, './/img')), integer(1)),
+          c(2L, 0L, 3L) * count)
+        expect_length(xml2::xml_find_all(html, '//div[contains(@class,"plotly html-widget")]'), 2L * count)
+      }
+    }
+  }
+})
+
 test_that("GGally score/loading pairs and 2D plots respect PC eligibility and method colors", {
   f <- stitch_view_fixture()
   scores <- stitch_pca_pairs(f$pca, f$metadata, "scores")

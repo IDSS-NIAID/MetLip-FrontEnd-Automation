@@ -68,7 +68,12 @@ test_that("bundled example skips uploads and supports assessment, exports and ro
     expect_equal(nrow(state$committed$final$x), 221)
     expect_false(grepl("final_table|stitch-result-header", as.character(stitching_ui("stitch"))))
     expect_identical(names(stitch_diagnostic_plots(report_snapshot()$diagnostics, input$manual_handle)), c("agreement", "ranking"))
-    expect_length(report_snapshot()$views, 4)
+    # A manual handle reports the final result only; automatic reports Rank 1-3
+    expect_identical(vapply(report_snapshot()$views, `[[`, character(1), "label"), "Final selected result")
+    automatic <- state$committed
+    automatic$selection_mode <- "auto"
+    labels <- vapply(stitch_report_snapshot(automatic)$views, `[[`, character(1), "label")
+    expect_identical(sub(":.*", "", labels), paste("Rank", 1:3))
     expect_identical(report_snapshot()$header$Selected_handle, input$manual_handle)
     exports <- stitch_export_tables(state$committed)
     expect_equal(nrow(exports$input_files), 6)

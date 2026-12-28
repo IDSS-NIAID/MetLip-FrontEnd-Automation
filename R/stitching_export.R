@@ -87,14 +87,25 @@ stitch_report_methods <- function(r) {
 }
 
 stitch_report_snapshot <- function(r) {
-  views <- list(stitch_report_view(r$final_pca, r, "Final selected result"))
-  for (candidate in r$pca_views %||% list()) {
-    views[[length(views) + 1L]] <- stitch_report_view(candidate$pca, r, paste0("Rank ", candidate$rank, ": ", candidate$handle))
+  # Handle plots use the assessed matrices, retaining both methods' measurements.
+  # Manual selection can choose a handle outside the top three ranked views.
+  ranked <- r$route == "handle" && identical(r$selection_mode, "auto") && length(r$pca_views) > 0L
+  views <- if (ranked) {
+    lapply(r$pca_views, function(candidate) {
+      stitch_report_view(candidate$pca, r, paste0("Rank ", candidate$rank, ": ", candidate$handle))
+    })
+  } else {
+    pca <- if (r$route == "handle") r$diagnostic_pca else r$final_pca
+    if (is.null(pca)) pca <- list(error = "The selected handle assessment PCA is unavailable. Reassess and commit the result again.")
+    list(stitch_report_view(pca, r, "Final selected result"))
   }
+  view_note <- if (ranked) "Plots show the top-ranked handle assessments, which retain both method measurements." else if (r$route == "handle")
+    "Plots show the selected handle assessment, retaining both method measurements before overlap resolution." else
+    "Plots show the final selected result, using the selected overlap policy."
   list(header = list(Project = r$title, Author = r$author, Committed = stitch_report_timestamp(r$committed_at),
       Selected_handle = if (nzchar(r$handle)) r$handle else "Reference-total scaling",
       Features = nrow(r$final$x), Samples = ncol(r$final$x)),
-    methods = stitch_report_methods(r), views = views,
+    methods = stitch_report_methods(r), review_notes = r$rationale %||% "", views = views, view_note = view_note,
     diagnostics = list(route = r$route, ranking = r$ranking, evidence = r$evidence,
       optimal = r$optimal %||% character(), selected = r$handle))
 }
@@ -156,7 +167,7 @@ stitch_write_report_bundle <- function(r, directory) {
     "tables/ contains full numerical exports. figures/ contains PDF figures.",
     "Run Rscript replay.R from this folder to reproduce stitching from the prepared matrices.",
     "The original uploaded files are identified by filename and checksum, and are not copied into this bundle.",
-    "The report and final PCA reflect overlap resolution; handle ranking uses the full candidate matrices.",
+    "Handle PCA plots and ranking retain both method measurements before overlap resolution; final numerical exports reflect the selected overlap policy.",
     "Reference total-sum factors use reviewed matched study samples and retained reference features only."),
     file.path(directory, "README.txt"))
   invisible(directory)

@@ -445,7 +445,7 @@ stitch_diagnostic_plots <- function(assessment, selected = "") {
     plots$agreement <- ggplot2::ggplot(points, ggplot2::aes(x = .data$Plot_x, y = .data$Handle_axis, group = .data$Handle)) +
       ggplot2::geom_boxplot(orientation = "y", width = .6, outlier.shape = NA, fill = "#edf6f8", colour = "#176d80") +
       ggplot2::geom_point(ggplot2::aes(y = .data$Plot_y), size = 3.4, alpha = .72, colour = "#176d80") +
-      ggplot2::scale_y_continuous(breaks = seq_along(handles), labels = handles) + ggplot2::theme_minimal() +
+      ggplot2::scale_y_continuous(breaks = seq_along(handles), labels = handles) + ggplot2::theme_minimal(base_size = 13) +
       ggplot2::labs(y = NULL, x = "Agreement score", title = "Agreement across shared metabolites")
   }
   r <- r[is.finite(r$Overall_score), , drop = FALSE]
@@ -454,7 +454,7 @@ stitch_diagnostic_plots <- function(assessment, selected = "") {
       ifelse(r$Handle %in% assessment$optimal, "Optimal", "Other"))
     r$Handle <- factor(r$Handle, levels = rev(r$Handle))
     plots$ranking <- ggplot2::ggplot(r, ggplot2::aes(x = .data$Overall_score, y = .data$Handle, colour = .data$Choice)) +
-      ggplot2::geom_point(size = 3) + ggplot2::theme_minimal() +
+      ggplot2::geom_point(size = 3) + ggplot2::theme_minimal(base_size = 13) +
       ggplot2::scale_colour_manual(values = c(Optimal = "#176d80", `Manual selection` = "#b07a16", Other = "#9aa9b6")) +
       ggplot2::labs(x = "Overall score", y = NULL, colour = NULL, title = "Handle ranking")
   }

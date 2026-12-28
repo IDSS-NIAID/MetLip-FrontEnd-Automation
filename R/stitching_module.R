@@ -193,12 +193,10 @@ stitching_ui <- function(id) {
             shiny::actionButton(ns("commit"), "5. Commit final result", class = "btn-primary"),
             shiny::uiOutput(ns("committed_status")),
             shiny::div(class = "download-row", shiny::downloadButton(ns("csv"), "Final CSV"),
-              shiny::downloadButton(ns("qmd"), "Quarto document (.qmd)", class = "stitch-report-download"),
               shiny::downloadButton(ns("html"), "HTML report", class = "stitch-report-download"),
               shiny::downloadButton(ns("bundle"), "Reproducible report bundle")),
             shiny::div(id = ns("report_busy"), class = "stitch-report-thinking", hidden = NA, role = "status", `aria-live` = "polite",
               stitch_ion_orbit(), " Preparing Quarto report…"),
-            shiny::helpText("Reports contain selected parameters and PCA figures. The bundle contains separate numerical exports. HTML is prepared once per committed result."),
             shiny::uiOutput(ns("report_setup"))),
           shiny::tabPanel("Methods & help", value = "help",
             shiny::h3("How Omics Stitching works"),
@@ -795,7 +793,7 @@ stitching_server <- function(id) {
         provenance = do.call(rbind, lapply(state$ready$reviews, function(z) data.frame(Method = z$method, z$provenance))),
         preprocessing = state$prepared)
       state$committed <- r
-      state$notice <- "Final result committed. CSV, Quarto source, HTML and bundle exports use this snapshot."
+      state$notice <- "Final result committed. CSV, HTML and bundle exports use this snapshot."
     }))
     output$committed_status <- shiny::renderUI({
       r <- state$committed
@@ -827,8 +825,6 @@ stitching_server <- function(id) {
       rendered <- render_report(folder, "stitching_report.html")
       readBin(rendered, "raw", n = file.info(rendered)$size)
     })
-    output$qmd <- shiny::downloadHandler(filename = function() "stitching_report.qmd", content = function(file)
-      report_download(stitch_write_qmd(committed(), file, report_snapshot())))
     output$html <- shiny::downloadHandler(filename = function() "stitching_report.html", content = function(file)
       report_download(writeBin(html_report(), file)))
     output$bundle <- shiny::downloadHandler(filename = function() "stitching_report_bundle.zip", content = function(file) {

@@ -22,5 +22,5 @@ stitch_agreement_hover_ui <- function(points, hover) {
     shiny::div("Agreement score: ", value(hit$Agreement_score[1])),
     shiny::div("Angle error: ", value(hit$Angle_error[1])),
     shiny::div("Length error: ", value(hit$Distance_error[1])),
-    shiny::tags$small("Lower scores indicate closer agreement. Angle error: 0 aligned, 1 perpendicular, 2 opposite. Length error is the absolute log length ratio; agreement combines both errors."))
+    shiny::tags$small("Lower score indicates closer agreement."))
 }

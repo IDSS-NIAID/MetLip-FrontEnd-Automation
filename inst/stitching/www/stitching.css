@@ -41,12 +41,13 @@
 .metlip-stitching button:disabled {opacity:.5;cursor:not-allowed;}
 @keyframes stitch-ion-orbit {from {offset-distance:0%;} to {offset-distance:100%;}}
 @media (prefers-reduced-motion:reduce) {.metlip-stitching .stitch-ion-particle {animation:none;}.metlip-stitching .stitch-ion-trace {display:none;}.metlip-stitching .stitch-orbit-guide {opacity:.7;}}
+.metlip-stitching .tab-pane[data-value="diagnostics"] {font-size:16px;}
 .metlip-stitching .stitch-agreement-plot {position:relative;}
 .metlip-stitching .stitch-agreement-tooltip {position:absolute;z-index:10;pointer-events:none;width:300px;max-width:90%;padding:12px 14px;background:#fff;border:1px solid #b9dce1;border-radius:8px;box-shadow:0 4px 14px #173e4d26;color:#203c48;}
 .metlip-stitching .stitch-agreement-tooltip strong {display:block;margin-bottom:6px;overflow-wrap:anywhere;}
-.metlip-stitching .stitch-agreement-tooltip small {display:block;margin-top:6px;}
+.metlip-stitching .stitch-agreement-tooltip small {display:block;margin-top:6px;font-size:14px;}
 .metlip-stitching .stitch-optimal {border:1px solid #cfe6ea;border-left:5px solid #176d80;background:#edf6f8;border-radius:8px;padding:16px 20px;margin-bottom:20px;}
-.metlip-stitching .stitch-optimal h3 {font-size:20px;margin:0 0 12px;color:#176d80;}
+.metlip-stitching .stitch-optimal h3 {font-size:22px;margin:0 0 12px;color:#176d80;}
 .metlip-stitching .well details {border-top:1px solid #dce5ec;padding-top:14px;}
 .metlip-stitching .well details[open]>summary {margin-bottom:14px;}
 .metlip-stitching .radio-inline {margin-left:0;margin-right:12px;}

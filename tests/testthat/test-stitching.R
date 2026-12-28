@@ -217,7 +217,7 @@ test_that("report bundle embeds a portable snapshot and replays the selected sti
   r <- list(title = "Example <project>", author = "User", committed_at = "Recorded", route = "total",
     reference = "TBL", second = "LM", handle = "", optimal = character(), classes = character(),
     ranking = data.frame(), evidence = data.frame(), transform = "none", scaling = "unit", overlap = "B",
-    overrides = stats::setNames(rep("B", 8), ans$shared), rationale = "Reviewed", color = "", shape = "", axes = c("PC1", "PC2"),
+    overrides = stats::setNames(rep("B", 8), ans$shared), rationale = "Reviewed <handle> & overlap.\nKeep both method measurements.", color = "", shape = "", axes = c("PC1", "PC2"),
     final = stitch_finalize(ans$data, ans$shared, "B"), final_pca = ans$data$pca,
     metadata = data.frame(MLS = colnames(a$x), `TBL_Acquired Sample Name` = paste0("TBL_", 1:6),
       `LM_Acquired Sample Name` = paste0("LM_", 1:6), check.names = FALSE),
@@ -228,6 +228,8 @@ test_that("report bundle embeds a portable snapshot and replays the selected sti
   folder <- tempfile(); dir.create(folder); on.exit(unlink(folder, recursive = TRUE))
   stitch_write_report_bundle(r, folder)
   snapshot <- readRDS(file.path(folder, "report_data.rds"))
+  expect_identical(snapshot$review_notes, r$rationale)
+  expect_identical(readRDS(file.path(folder, "committed_result.rds"))$rationale, r$rationale)
   expect_false("tables" %in% names(snapshot))
   expect_false("figures" %in% names(snapshot))
   expect_false(any(c("Feature_ID", "Dataset") %in% names(stitch_wide_table(r$final))))
@@ -255,6 +257,8 @@ test_that("report bundle embeds a portable snapshot and replays the selected sti
   text <- paste(readLines(md), collapse = "\n")
   expect_match(text, "Example &lt;project&gt;", fixed = TRUE)
   expect_match(text, "Processing methods", fixed = TRUE)
+  expect_match(text, "Selection / review notes", fixed = TRUE)
+  expect_match(text, "Reviewed &lt;handle&gt; &amp; overlap.\nKeep both method measurements.", fixed = TRUE)
   expect_match(text, "PCA Pairs", fixed = TRUE)
   expect_match(text, "3D PCA", fixed = TRUE)
   expect_match(text, 'class="stitch-settings"', fixed = TRUE)

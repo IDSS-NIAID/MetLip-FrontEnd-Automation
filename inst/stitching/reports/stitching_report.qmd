@@ -28,6 +28,16 @@ h1,h2,h3 {color:#176d80;}
 
 ```{r}
 # EMBEDDED_STITCHING_SNAPSHOT
+# Older Quarto versions forward knitr's original.code metadata as a cell
+# attribute, wrapping as-is headings and hiding their contents inside tabsets.
+# Hidden source does not need that metadata; keep these headings at tabset level.
+local({
+  chunk_hook <- knitr::knit_hooks$get('chunk')
+  knitr::knit_hooks$set(chunk = function(x, options) {
+    if (identical(options$results, 'asis') && identical(options$echo, FALSE)) options$original.code <- NULL
+    chunk_hook(x, options)
+  })
+})
 esc <- function(x) as.character(htmltools::htmlEscape(as.character(x)))
 emit_plot <- function(code, view, width = 9, height = 6) {
   child <- new.env(parent = environment()); child$view <- view
@@ -53,6 +63,10 @@ cat(as.character(knitr::kable(snapshot$methods$preprocessing, format = 'html', e
 cat('<h3>Stitching and PCA settings</h3>\n')
 cat(as.character(knitr::kable(snapshot$methods$analysis, format = 'html', escape = TRUE,
   row.names = FALSE, table.attr = 'class="stitch-settings"')))
+notes <- snapshot$review_notes
+if (!is.null(notes) && nzchar(trimws(notes))) {
+  cat('<h3>Selection / review notes</h3>\n<div style="white-space:pre-wrap">', esc(notes), '</div>\n', sep = '')
+}
 ```
 
 ## Stitch diagnostics
@@ -71,7 +85,9 @@ for (name in names(plots)) {
 
 ## PCA Pairs
 
-Final plots use the selected overlap policy. Ranked assessments retain both method measurements.
+```{r results='asis'}
+cat(esc(snapshot$view_note), '\n')
+```
 
 :::::: {.panel-tabset}
 
