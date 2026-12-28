@@ -1,0 +1,276 @@
+Metabolite,Present
+"1,3-Diaminopropane",Y
+"1,6-Diaminohexane",Y
+10-Formyl-THF,N
+"12,13 DiHOME_neg",Y
+13-HODE_neg,Y
+13-HOTrE_neg,Y
+1-Methylhistamine,N
+1-Methylhistamine_2,Y
+1-Methylimidazole-4-acetic acid,Y
+2/3-PG Pool_1_neg,Y
+3-Hydroxyanthranilic acid,Y
+3-Hydroxykynurenine,Y
+3-Methoxytyramine,N
+"5,10-Methenyl-THF",N
+"5,10-Methylene-THF",N
+5-Formyl-THF,Y
+5-Hydroxyindole acetic acid,N
+5-Hydroxytryptophan,Y
+5-methoxytryptophan,N
+5-Methyl-THF,Y
+5-Oxoproline_neg,Y
+"9,10 DiHOME_neg",Y
+9-HODE_neg,Y
+9-HOTrE_neg,Y
+AA_neg,Y
+Acetoacetyl CoA_neg,N
+Acetylcholine,Y
+Acetyl-CoA_1_neg,Y
+Acetyl-P_1_neg,N
+Adenine_1_neg,Y
+Adenosine,Y
+Adenylosuccinate_neg,N
+ADMA,Y
+ADP_1_neg,Y
+ADP-Glucose_1_neg,N
+ADP-Heptose_1_neg,Y
+ADPR,Y
+aKG_1_neg,N
+Alanine,Y
+Alanine_neg,N
+Allantoic Acid,Y
+Allantoin,N
+Allantoin_2,Y
+AMP_1_neg,N
+Arginine,Y
+Arginine_neg,N
+Arginiosuccinic Acid_1_neg,Y
+Ascorbic acid_neg,Y
+Asparagine_1_neg,Y
+Aspartate_1_neg,Y
+ATP_1_neg,Y
+Bile_1OH_neg,N
+Bile_2OH_2_neg,N
+Bile_2OH_neg,Y
+Bile_3OH_2_neg,N
+Bile_3OH_neg,Y
+B-NAADP+_neg,N
+BPG_1_neg,Y
+C10:0-carnitine,Y
+C10:0-CoA_neg,N
+C12:0-carnitine,Y
+C12:0-CoA_neg,Y
+C14:0-carnitine,Y
+C14:0-CoA_neg,N
+C16:0-carnitine,Y
+C16:0-CoA_neg,N
+C18:0-carnitine,Y
+C18:0-CoA_neg,N
+C18:1-CoA_neg,Y
+C18:2-CoA_neg,N
+C2:0-carnitine,Y
+C3:0-carnitine,Y
+C3:0-CoA_neg,N
+C4:0-carnitine,Y
+C4:0-CoA_neg,N
+C5:0-carnitine,Y
+C5:0-CoA_neg,N
+C6:0-carnitine,Y
+C6:0-CoA_neg,N
+C8:0-carnitine,Y
+C8:0-CoA_neg,N
+Cadaverine,Y
+cADPR_1_neg,N
+cADPR_2,Y
+cAMP_neg,Y
+Carbamoyl-P_neg,Y
+Carnitine,Y
+CDP-choline_neg,N
+cGMP_neg,Y
+cis-Aconitate_neg,Y
+Citrate_1_neg,Y
+Citrulline,Y
+CMP_1_neg,N
+CoA_1_neg,Y
+Creatine,Y
+Creatinine,Y
+CTP_1_neg,N
+Cystathionine,Y
+Cysteine,Y
+Cystine,Y
+Cystine_neg,N
+Cytidine,Y
+dADP_1_neg,N
+dAMP_1_neg,N
+dATP_1_neg,Y
+dCDP_1_neg,Y
+dCMP_1_neg,Y
+dCTP_1_neg,N
+Deoxyadenosine,Y
+Deoxyguanosine,Y
+Deoxyinosine,Y
+Deoxyuridine,Y
+dGDP_1_neg,N
+dGMP_1_neg,N
+dGTP_1_neg,N
+DHA_neg,Y
+DHAP-GAP_neg,N
+DiHDPA_neg,N
+DiHETrE_neg,Y
+Dihexose_neg,Y
+Dopamine,Y
+Erythrose-4P_neg,Y
+Ethanolamine,Y
+F1P_1_neg,N
+F6P_2_neg,Y
+FAD,Y
+Farnesyl-PP_neg,Y
+FBP_1_neg,N
+FBP_2_neg,Y
+FMN,N
+FMN_2_neg,Y
+Folate,Y
+Fumarate_1_neg,Y
+G1P_1_neg,N
+G6P_1_neg,Y
+GABA_neg,Y
+gamma-Glu-Cys,Y
+GDP_1_neg,N
+Geranylgeranyl-PP_neg,Y
+Geranyl-PP_neg,Y
+GlcN6P_1_neg,Y
+Gluconate-6P_1_neg,Y
+Glucosamine,Y
+Glutamate_neg,Y
+Glutamine,Y
+Glycerol-3P_1_neg,Y
+Glycine_1_neg,Y
+Glyco_Bile_1OH_neg,N
+Glyco_Bile_2OH_neg,Y
+Glyco_Bile_3OH_neg,Y
+Glycolate_1_neg,Y
+Glyoxylate_1_neg,Y
+GMP_1_neg,Y
+GSH,N
+GSH_neg,Y
+GSSG_1_neg,Y
+GTP_1_neg,N
+Guanine_1_neg,Y
+Guanosine,Y
+HDHA_neg,Y
+Heptose_3_neg,Y
+HETE_neg,Y
+Hexose_1_neg,Y
+Histamine,Y
+Histidine,Y
+HMG-CoA_neg,Y
+Homocystine,Y
+Hypoxanthine_1_neg,Y
+Imidazole-4-acetic acid,Y
+IMP_1_neg,Y
+indole,Y
+Indole-3-acetamide,N
+Indole-3-acetic acid,N
+Indole-3-acetic acid_2,Y
+Indole-3-carboxaldehyde,Y
+Indole-3-carboxaldehyde_2,N
+Indole-3-lactic acid,N
+Indole-3-lactic acid_2,Y
+Indole-3-propionic acid,Y
+Inosine_1_neg,Y
+Itaconate_1_neg,Y
+ITP_1_neg,N
+Kynurenic Acid_1_neg,N
+Kynurenic Acid_2_neg,N
+Kynurenine,Y
+Kynurenine_2_neg,N
+Kynurenine_neg,N
+LA_neg,Y
+Lactate_1_neg,Y
+L-Dopa,Y
+Leucine,Y
+LTB4_neg,Y
+Lysine_neg,Y
+Malate_1_neg,Y
+Malonyl-CoA_1_neg,N
+Melatonin,N
+Methionine_1_neg,Y
+Mevalonic acid_neg,Y
+Mevalonolactone,Y
+N-acetylaspartate,Y
+N-acetylglutamate,Y
+N-acetylglutamine,Y
+N-acetylmethionine,Y
+N-acetylornithine,Y
+N-acetylputrescine,Y
+N-acetylserotonin,Y
+N-acetylspermidine,Y
+N-acetylspermine,Y
+NAD+,Y
+NADH_1_neg,N
+NADH_2_neg,Y
+NADP+_1_neg,N
+NADPH,Y
+NADPH_neg,N
+NaMN,Y
+NaR,Y
+Nicotinamide,Y
+NMN,Y
+Norepinephrine,Y
+NR,Y
+Ornithine,Y
+Oxaloacetate_1_neg,Y
+Pentose_2_neg,Y
+Pentose-5P_1_neg,Y
+PEP_neg,N
+PGE2/D2_neg,N
+Phenylalanine,Y
+Phenylpyruvate_neg,N
+Picolinic acid,Y
+Picolinic acid_neg,N
+Pipecolic acid,Y
+Proline,Y
+PRPP_neg,N
+Putrescine,Y
+Putrescine_2,N
+Pyruvate_neg,Y
+Quinolinic Acid_neg,Y
+Riboflavin_neg,Y
+S-Adenosylhomocysteine,Y
+S-Adenosylmethionine,Y
+Sarcosine,Y
+SDMA,Y
+Sedoheptulose-7P_neg,N
+Serine,Y
+Serotonin,N
+Serotonin_2,Y
+Sialic acid_neg,Y
+Spermidine,Y
+Spermidine_2,N
+Spermine,Y
+Spermine_2,N
+Succinate_neg,Y
+Taurine,Y
+Tauro_Bile_1OH_neg,Y
+Tauro_Bile_2OH_neg,Y
+Tauro_Bile_3OH_neg,Y
+Tetrahydrofolic acid,Y
+Threonine,Y
+Thymidine,Y
+Thymine,Y
+Tryptophan,Y
+Tryptophan_neg,N
+Tyrosine,Y
+UDP_neg,N
+UDP-Glucose_neg,Y
+UDP-Glucuronate_neg,N
+UMP_neg,N
+Uracil_neg,Y
+Urate_neg,Y
+Urea,Y
+Uridine_neg,Y
+UTP_neg,Y
+Valine,Y
+Xanthine_neg,Y
+Xanthurenic Acid,Y

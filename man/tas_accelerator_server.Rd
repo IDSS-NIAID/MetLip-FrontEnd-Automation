@@ -3,7 +3,7 @@
 \name{tas_accelerator_server}
 \alias{tas_accelerator_server}
 \title{tas_accelerator_server
-Server function for TAS eaccelerator tab}
+Server function for TAS Accelerator tab}
 \usage{
 tas_accelerator_server(
   id,
@@ -20,5 +20,5 @@ tas_accelerator_server(
 }
 \description{
 tas_accelerator_server
-Server function for TAS eaccelerator tab
+Server function for TAS Accelerator tab
 }

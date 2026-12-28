@@ -2,8 +2,16 @@
 ^\.Rproj\.user$
 
 ^LICENSE\.md$
-README*
+^README\.md$
 scripts/
 RShiny/
 assets/
 ^deploy$
+^\.stitch-test-library$
+^\.release$
+^\.git$
+^\.github$
+^\.agents$
+^\.codex$
+^\.aws$
+^tests/testthat/testthat-problems\.rds$
