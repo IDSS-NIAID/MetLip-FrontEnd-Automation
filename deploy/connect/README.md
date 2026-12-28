@@ -1,6 +1,6 @@
-# Merge and Connect deployment: 2.12.5
+# Merge and Connect deployment: 2.12.7
 
-The package and deployment environment target **2.12.5**, including all four
+The package and deployment environment target **2.12.7**, including all four
 Shiny tabs. MetLip Processing keeps its independent v2.6.0 component label.
 This document describes release preparation; no merge or deployment is implied.
 
@@ -12,7 +12,7 @@ The qcdrift dependency remains pinned to
 records. The complete lock was restored into a second, empty library and all
 locked versions and GitHub provenance were verified.
 
-This is a validated dependency snapshot, not production-release approval.
+The snapshot and release-validation.json describe 2.12.5 only. They do not include the new 2.12.7 fixes. After publishing the new application commit, rebuild and revalidate the snapshot for that revision before deployment. This is not production-release approval for 2.12.7.
 Full tests still report two Processing component-version assertion failures;
 package-check warnings/notes and target-host/browser acceptance need review.
 See `release-validation.json` and the release validation section below.
@@ -53,6 +53,28 @@ builds. Its helper scripts validate dependency versions and GitHub provenance.
   No Connect deployment, publication, git commit or push was performed.
 
 ### Application change history
+
+Version 2.12.7 returns the viewer to the top immediately on Run stitching
+assessment, and again when results appear, using the shared scroll handler. The shared loader
+point is a plain opaque circle with a soft outer glow; text, child glyphs and
+pseudo-elements are suppressed. Both report and PCA-pairs indicators retain
+the visible infinity guide and short blended trail. Processing is unchanged.
+All 546 Stitching checks passed with no failures, test warnings or skips.
+Server tests verify the post-assessment scroll message; browser-script checks
+verify immediate click scrolling, heading focus, file-browse preservation and
+report preparation visibility. Rendered markup confirms a glyph-free marker.
+Live visual browser verification remains pending.
+
+Version 2.12.6 prevents initial client-side settings from showing a false
+Dataset B changed warning. File-setting changes still invalidate existing
+reviews, and late defaults for an unreviewed file preserve the current stage.
+The shared loader restores a faint infinity outline, uses a soft rounded point
+and blends a shorter trail into it. Processing and report plot counts are unchanged.
+All 544 Stitching checks passed, with no failures, test warnings or skips.
+Regression coverage includes delayed initial input binding, preservation of
+Dataset A when Dataset B defaults arrive, and invalidation after a real change
+to an already reviewed file. A local loader preview was generated; browser
+animation verification was unavailable because the access host could not connect.
 
 Version 2.12.5 renames the example button to **Charge with example data**.
 The example loading workflow is unchanged, and current usage documentation
@@ -293,7 +315,7 @@ remotes::install_deps(dependencies = TRUE, upgrade = "never")
 devtools::test()
 rcmdcheck::rcmdcheck(args = "--as-cran", error_on = "warning")
 devtools::install(dependencies = FALSE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.12.5")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.12.7")
 options(shiny.maxRequestSize = 100 * 1024^2)
 MetLipAutomation::load_MetLip_FrontEnd()
 ```
@@ -332,7 +354,7 @@ install.packages(c("renv", "remotes", "rsconnect", "quarto", "knitr",
 remotes::install_github(
   paste0("IDSS-NIAID/MetLip-FrontEnd-Automation@", sha),
   lib = release_lib, dependencies = TRUE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.12.5")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.12.7")
 stopifnot(identical(packageDescription("MetLipAutomation")$RemoteSha, sha))
 ```
 
@@ -390,7 +412,7 @@ restore the previous production bundle and investigate before promotion.
 
 ## Acceptance checklist
 
-- Confirm all four tabs load from the installed 2.12.5 package, including the
+- Confirm all four tabs load from the installed 2.12.7 package, including the
   Stitching version badge and installed CSS/report resources.
 - TAS and Sequence: confirm sample retrieval and confirmation in the designated
   test workflow, upload an acquired-samples workbook, assign matrices and export

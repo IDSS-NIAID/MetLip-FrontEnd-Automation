@@ -108,7 +108,7 @@ stitching_ui <- function(id) {
   ui <- shiny::div(class = "metlip-processing metlip-stitching", id = ns("container"), `data-metlip-prefix` = ns(""),
     shiny::div(class = "app-header", shiny::h1("Omics Stitching"),
       shiny::p("This workspace provides the tools needed to optimally stitch two omics data sets"),
-      shiny::span(class = "app-version", "v2.12.5")),
+      shiny::span(class = "app-version", "v2.12.7")),
     shiny::sidebarLayout(
       shiny::sidebarPanel(width = 3,
         shiny::textInput(ns("title"), "Project / report title", "Omics stitching diagnostics"),
@@ -153,7 +153,7 @@ stitching_ui <- function(id) {
         shiny::selectInput(ns("color"), "Color PCA scores by", c("None" = "")),
         shiny::selectInput(ns("shape"), "Shape PCA scores by", c("None" = "")),
         shiny::selectizeInput(ns("palette"), "PCA scores palette", stitch_palette_choices(), selected = "Dark 2"),
-        shiny::actionButton(ns("assess"), "Run stitching assessment", class = "btn-primary", width = "100%"),
+        shiny::actionButton(ns("assess"), "Run stitching assessment", class = "btn-primary stitch-assess-scroll", width = "100%"),
         shiny::helpText("Changing source inputs clears review and results. Settings changed after assessment require reassessment and a new committed result.")))),
       shiny::mainPanel(width = 9,
         shiny::uiOutput(ns("status")),
@@ -254,7 +254,7 @@ stitching_ui <- function(id) {
               shiny::p("Candidate PCA retains both measurements of shared compounds so their loadings can be compared. The final export follows your overlap policy: prefer one method, keep both, or choose per compound. Keeping both gives that compound two feature columns in PCA and can increase its influence."),
               shiny::p("After overlap resolution the app fits final PCA again, so its axes and component percentages can differ from candidate diagnostics. No averaging of overlapping measurements is performed. The committed snapshot records the chosen factors, features, settings and decisions. Review handle imputation, sample exclusions, factor sizes and PCA sensitivity before interpreting the stitched matrix.")))))))
   htmltools::attachDependencies(ui, list(metlip_processing_module_dependency(),
-    htmltools::htmlDependency("metlip-stitching", "0.9.0",
+    htmltools::htmlDependency("metlip-stitching", "0.9.2",
       src = c(file = metlip_stitching_resource("www")), stylesheet = "stitching.css", script = "stitching.js")))
 }
 
@@ -344,10 +344,15 @@ stitching_server <- function(id) {
     shiny::observeEvent(list(shared_metadata(), sheet()), {
       if (!is.null(example_data())) return()
       clear(); state$metadata_confirmed <- FALSE; state$confirmed <- c(FALSE, FALSE)
-      state$notice <- "Shared metadata changed. Confirm metadata, then review each peak-area file again."
+      state$notice <- if (is.null(shared_metadata())) "Start by uploading and confirming the shared sample metadata." else
+        "Review and confirm the shared sample metadata, then review each peak-area file."
     }, ignoreInit = TRUE, priority = 110)
-    shiny::observeEvent(a$spec(), { if (is.null(example_data())) invalidate_file(1L) }, ignoreInit = TRUE, priority = 100)
-    shiny::observeEvent(b$spec(), { if (is.null(example_data())) invalidate_file(2L) }, ignoreInit = TRUE, priority = 100)
+    shiny::observeEvent(a$spec(), {
+      if (is.null(example_data()) && length(state$review) >= 1L && !is.null(state$review[[1L]])) invalidate_file(1L)
+    }, ignoreInit = TRUE, priority = 100)
+    shiny::observeEvent(b$spec(), {
+      if (is.null(example_data()) && length(state$review) >= 2L && !is.null(state$review[[2L]])) invalidate_file(2L)
+    }, ignoreInit = TRUE, priority = 100)
     shiny::observeEvent(input$confirm_metadata, attempt({
       scroll_review()
       if (is.null(input$shared_metadata)) stop("Upload the shared sample metadata first.")
@@ -668,6 +673,7 @@ stitching_server <- function(id) {
       shiny::helpText(paste("Assess all", count, "of", length(s), "shared metabolites as handles. Class scope changes handle candidates only."))
     })
     shiny::observeEvent(input$assess, attempt({
+      scroll_review()
       if (is.null(state$prepared) && !is.null(example_data())) prepare_samples()
       if (is.null(state$prepared)) stop("Preprocess the reviewed matched samples before stitching assessment.")
       clear("assessment")

@@ -161,11 +161,8 @@ stitch_ion_orbit <- function() {
   shiny::span(class = "stitch-ion-orbit", `aria-hidden` = "true",
     htmltools::tags$svg(class = "stitch-orbit-guide", width = "120", height = "60", viewBox = "0 0 120 60",
       htmltools::tags$path(d = "M60 30 C40 0 5 0 5 30 C5 60 40 60 60 30 C80 0 115 0 115 30 C115 60 80 60 60 30")),
-    lapply(seq_len(20), function(i) shiny::span(class = "stitch-ion-trace", style = paste0("--stitch-trace-step:", i))),
-    shiny::span(class = "stitch-ion-particle",
-      htmltools::tags$svg(class = "stitch-fluid-droplet", width = "18", height = "14", viewBox = "0 0 18 14",
-        htmltools::tags$path(class = "stitch-drop-body", d = "M1 7 C5 6 6 1 11 1 C15 1 18 4 17 8 C16 12 11 14 7 12 C4 10 3 8 1 7 Z"),
-        htmltools::tags$path(class = "stitch-drop-shine", d = "M9 3 C12 2 15 4 15 6 C13 4 11 4 9 5 Z"))))
+    lapply(seq_len(8), function(i) shiny::span(class = "stitch-ion-trace", style = paste0("--stitch-trace-step:", i))),
+    shiny::span(class = "stitch-ion-particle"))
 }
 
 stitch_pairs_output <- function(id, size, label) {

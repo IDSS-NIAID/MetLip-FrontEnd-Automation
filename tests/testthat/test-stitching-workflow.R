@@ -1,3 +1,21 @@
+test_that("initial client settings preserve the shared-metadata welcome message", {
+  shiny::testServer(stitching_server, {
+    session$flushReact()
+    welcome <- "Start by uploading and confirming the shared sample metadata."
+    expect_identical(state$notice, welcome)
+    session$setInputs(`a-method` = "TCMU", `a-normalization` = "tsn", `a-intensity` = TRUE,
+      `a-missing_filter` = TRUE, `a-impute` = TRUE)
+    session$setInputs(`b-method` = "TCMU", `b-intensity` = TRUE, `b-missing_filter` = TRUE, `b-impute` = TRUE)
+    session$setInputs(`b-method` = "SCFA", shared_sheet = 1)
+    expect_identical(state$notice, welcome)
+    expect_identical(state$reviewing, 1L)
+    expect_null(state$review)
+    expect_false(any(state$confirmed))
+    expect_match(output$status$html, "Shared metadata", fixed = TRUE)
+    expect_false(grepl("changed|again", output$status$html))
+  })
+})
+
 test_that("Stitching reviews files in order and automatically pairs distinct acquired IDs", {
   paths <- vapply(seq_len(3), function(i) tempfile(), character(1))
   on.exit(unlink(paths))
@@ -151,7 +169,7 @@ test_that("81 different acquisition names per method do not block automatic pair
 
 test_that("Stitching exposes staged uploads without retired or raw-B questions", {
   html <- as.character(stitching_ui("stitch"))
-  expect_match(html, "v2.12.5", fixed = TRUE)
+  expect_match(html, "v2.12.7", fixed = TRUE)
   expect_match(html, "output.active_a", fixed = TRUE)
   expect_match(html, "output.active_b", fixed = TRUE)
   expect_match(html, "output.analysis_ready", fixed = TRUE)
@@ -183,6 +201,13 @@ test_that("re-reviewing a file does not reuse prior exception decisions", {
     session$setInputs(decision_1_1_1 = "keep", decision_1_1_2 = "exclude")
     session$setInputs(apply_review = 1)
     expect_true(state$confirmed[1])
+    session$setInputs(`b-method` = "SCFA", `b-intensity` = TRUE, `b-impute` = TRUE)
+    expect_true(state$confirmed[1])
+    expect_false(grepl("Dataset B changed", state$notice, fixed = TRUE))
+    session$setInputs(`a-threshold` = 15000)
+    expect_false(state$confirmed[1])
+    expect_null(state$review[[1]])
+    expect_match(state$notice, "Dataset A changed. Review this file again.", fixed = TRUE)
     session$setInputs(edit_a = 1)
     session$setInputs(review_a = 2)
     expect_match(output$acquisition_review$html, "decision_1_2_1", fixed = TRUE)

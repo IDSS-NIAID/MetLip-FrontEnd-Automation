@@ -1,6 +1,13 @@
 test_that("bundled example skips uploads and supports assessment, exports and route changes", {
   manual_metadata <- list(name = "manual.xlsx", datapath = metlip_stitching_resource("example_data", "shared_metadata.xlsx"))
-  shiny::testServer(stitching_server, {
+  scrolls <- list()
+  mock <- shiny::MockShinySession$new()
+  send <- mock$sendCustomMessage
+  mock$sendCustomMessage <- function(type, message) {
+    if (identical(type, "metlip-stitching-scroll")) scrolls[[length(scrolls) + 1L]] <<- message
+    send(type, message)
+  }
+  shiny::testServer(stitching_server, session = mock, {
     session$setInputs(shared_metadata = manual_metadata, route = "handle", reference = "A",
       pre_total_confirm = FALSE, transform = "none", scaling = "unit", selection_mode = "auto",
       overlap = "B", color = "", shape = "", pc_x = "PC1", pc_y = "PC2", title = "Example", author = "", rationale = "Example validation")
@@ -38,7 +45,10 @@ test_that("bundled example skips uploads and supports assessment, exports and ro
     expect_identical(a$spec()$method, "TCMU")
     expect_false(b$spec()$settings$intensity)
     expect_length(state$prepared, 2)
+    before_assess <- length(scrolls)
     session$setInputs(assess = 1)
+    expect_length(scrolls, before_assess + 1L)
+    expect_identical(tail(scrolls, 1)[[1]]$container, ns("container"))
     expect_identical(state$assessment$route, "handle")
     expect_equal(nrow(state$assessment$ranking), 7)
     displayed <- jsonlite::fromJSON(output$ranking, simplifyVector = FALSE)$x

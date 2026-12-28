@@ -27,6 +27,16 @@
       });
     });
   }
+  function scrollToTop(root) {
+    if (!root || browsePositions.has(root.id)) return;
+    window.requestAnimationFrame(function () {
+      if (browsePositions.has(root.id)) return;
+      var heading = root.querySelector(".stitch-stage-card");
+      if (heading) heading.focus({ preventScroll: true });
+      root.scrollIntoView({ block: "start", behavior: "auto" });
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    });
+  }
   document.addEventListener("click", function (event) {
     var download = event.target.closest && event.target.closest(".stitch-report-download");
     var reportRoot = download && download.closest(".metlip-stitching");
@@ -38,6 +48,8 @@
       var saved = browsePositions.get(root.id);
       if (!saved || saved.input !== input) rememberBrowse(input);
     } else browsePositions.clear();
+    var assess = event.target.closest && event.target.closest(".stitch-assess-scroll");
+    if (assess) scrollToTop(assess.closest(".metlip-stitching"));
   }, true);
   document.addEventListener("change", function (event) {
     var input = fileInput(event.target);
@@ -67,17 +79,8 @@
     if (thinking) thinking.hidden = true;
   });
   Shiny.addCustomMessageHandler("metlip-stitching-scroll", function (message) {
-    var root = document.getElementById(message.container);
-    if (!root) return;
     // A real review/confirm click already cleared preservation above. Ignore
     // a late response from an earlier action if the user has since browsed.
-    if (browsePositions.has(root.id)) return;
-    window.requestAnimationFrame(function () {
-      if (browsePositions.has(root.id)) return;
-      var heading = root.querySelector(".stitch-stage-card");
-      if (heading) heading.focus({ preventScroll: true });
-      root.scrollIntoView({ block: "start", behavior: "auto" });
-      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    });
+    scrollToTop(document.getElementById(message.container));
   });
 })();

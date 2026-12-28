@@ -31,14 +31,13 @@
 .metlip-stitching .shiny-plot-output:empty + .stitch-ion-loader,
 .metlip-stitching .shiny-plot-output.recalculating + .stitch-ion-loader {display:flex;}
 .metlip-stitching .stitch-ion-orbit {display:block;position:relative;width:120px;height:60px;flex-shrink:0;}
-.metlip-stitching .stitch-orbit-guide {opacity:0;}
-.metlip-stitching .stitch-orbit-guide path {fill:none;stroke:#84bec8;stroke-width:2;}
+.metlip-stitching .stitch-orbit-guide {opacity:.6;}
+.metlip-stitching .stitch-orbit-guide path {fill:none;stroke:#6ba0ad;stroke-width:1.5;stroke-linecap:round;}
 .metlip-stitching .stitch-ion-particle,.metlip-stitching .stitch-ion-trace {position:absolute;left:0;top:0;offset-path:path("M60 30 C40 0 5 0 5 30 C5 60 40 60 60 30 C80 0 115 0 115 30 C115 60 80 60 60 30");offset-anchor:50% 50%;offset-rotate:auto;animation:stitch-ion-orbit 2.4s linear infinite;}
-.metlip-stitching .stitch-ion-particle {width:18px;height:14px;z-index:1;filter:drop-shadow(0 0 3px #37badc66);}
-.metlip-stitching .stitch-fluid-droplet {display:block;overflow:visible;}
-.metlip-stitching .stitch-drop-body {fill:#147f9b;}
-.metlip-stitching .stitch-drop-shine {fill:#b5f4f2;opacity:.8;}
-.metlip-stitching .stitch-ion-trace {width:calc(7px - var(--stitch-trace-step) * .3px);height:calc(7px - var(--stitch-trace-step) * .3px);border-radius:50%;background:#20a6ba;opacity:calc(.45 - var(--stitch-trace-step) * .022);animation-delay:calc(-2.4s + var(--stitch-trace-step) * .018s);}
+.metlip-stitching .stitch-ion-particle {width:11px;height:11px;z-index:1;border:0;border-radius:50%;background:#79c6d2;box-shadow:0 0 5px 2px #4bb1c45c;filter:none;font-size:0;line-height:0;color:transparent;text-shadow:none;}
+.metlip-stitching .stitch-ion-particle>* {display:none;}
+.metlip-stitching .stitch-ion-particle::before,.metlip-stitching .stitch-ion-particle::after {content:none;}
+.metlip-stitching .stitch-ion-trace {width:calc(8px - var(--stitch-trace-step) * .65px);height:calc(8px - var(--stitch-trace-step) * .65px);border-radius:50%;background:#58b2c1;filter:blur(.7px);opacity:calc(.2 - var(--stitch-trace-step) * .023);animation-delay:calc(-2.4s + var(--stitch-trace-step) * .012s);}
 .metlip-stitching button:disabled {opacity:.5;cursor:not-allowed;}
 @keyframes stitch-ion-orbit {from {offset-distance:0%;} to {offset-distance:100%;}}
 @media (prefers-reduced-motion:reduce) {.metlip-stitching .stitch-ion-particle {animation:none;}.metlip-stitching .stitch-ion-trace {display:none;}.metlip-stitching .stitch-orbit-guide {opacity:.7;}}
