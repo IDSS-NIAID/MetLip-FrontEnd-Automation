@@ -1,6 +1,6 @@
 Package: MetLipAutomation
 Title: MetLip front end automation
-Version: 2.12.4
+Version: 2.12.5
 Authors@R: c(person('Ian', 'Lacroix', email = 'ian.lacroix@nih.gov',
                     role = c('cre', 'aut')),
              person('Randy', 'Johnson', email = 'randall.johnson@nih.gov',

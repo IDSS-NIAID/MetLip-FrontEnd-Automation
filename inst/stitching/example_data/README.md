@@ -1,6 +1,6 @@
 # Stitching example inputs
 
-**Use example data** loads these installed files, applies `example.json`, pairs
+**Charge with example data** loads these installed files, applies `example.json`, pairs
 and preprocesses the datasets, and opens Stitch diagnostics. The user runs the
 stitching assessment and commits a final selection interactively. No external
 paths or network access are required. **Use own files** returns to manual review.

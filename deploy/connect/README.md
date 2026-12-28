@@ -1,12 +1,12 @@
-# Merge and Connect deployment: 2.12.4
+# Merge and Connect deployment: 2.12.5
 
-The package and deployment environment target **2.12.4**, including all four
+The package and deployment environment target **2.12.5**, including all four
 Shiny tabs. MetLip Processing keeps its independent v2.6.0 component label.
 This document describes release preparation; no merge or deployment is implied.
 
 `renv.lock` and `DEPENDENCIES.csv` are historical 2.6.0 records from an earlier
 local candidate. That lock references a local archive that is not shipped here
-and records R 4.6.1. Do not restore it as the 2.12.4 release environment or change
+and records R 4.6.1. Do not restore it as the 2.12.5 release environment or change
 its version fields to imply validation. Regenerate both files from the exact
 installation validated for this release. The old `integration/phase*` workspace
 and its evidence are not present in this checkout.
@@ -17,6 +17,10 @@ helper and report templates. `app.R` sets the 100 MiB upload limit and calls
 builds. Its helper scripts validate dependency versions and GitHub provenance.
 
 ## Local validation status (2026-12-28)
+
+Version 2.12.5 renames the example button to **Charge with example data**.
+The example loading workflow is unchanged, and current usage documentation
+uses the new label.
 
 Version 2.12.4 replaces the charged loader point with a fluid droplet and
 a short fading wake on the same infinity path. The wake passes and fades
@@ -211,7 +215,7 @@ all six affected Processing files match their original committed contents.
 Previous package-check results therefore do not describe the final release tree.
 Re-run release validation before deployment. Processing retains its existing
 v2.6.0 result provenance; two existing assertions expecting the package version
-will report a mismatch with package version 2.12.4. The non-ASCII source warning
+will report a mismatch with package version 2.12.5. The non-ASCII source warning
 may also recur. No Processing behavior or tests were changed to suppress these
 findings. The Stitching `tail()` namespace correction is retained.
 
@@ -253,7 +257,7 @@ remotes::install_deps(dependencies = TRUE, upgrade = "never")
 devtools::test()
 rcmdcheck::rcmdcheck(args = "--as-cran", error_on = "warning")
 devtools::install(dependencies = FALSE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.12.4")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.12.5")
 options(shiny.maxRequestSize = 100 * 1024^2)
 MetLipAutomation::load_MetLip_FrontEnd()
 ```
@@ -292,7 +296,7 @@ install.packages(c("renv", "remotes", "rsconnect", "quarto", "knitr",
 remotes::install_github(
   paste0("IDSS-NIAID/MetLip-FrontEnd-Automation@", sha),
   lib = release_lib, dependencies = TRUE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.12.4")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.12.5")
 stopifnot(identical(packageDescription("MetLipAutomation")$RemoteSha, sha))
 ```
 
@@ -350,7 +354,7 @@ restore the previous production bundle and investigate before promotion.
 
 ## Acceptance checklist
 
-- Confirm all four tabs load from the installed 2.12.4 package, including the
+- Confirm all four tabs load from the installed 2.12.5 package, including the
   Stitching version badge and installed CSS/report resources.
 - TAS and Sequence: confirm sample retrieval and confirmation in the designated
   test workflow, upload an acquired-samples workbook, assign matrices and export
