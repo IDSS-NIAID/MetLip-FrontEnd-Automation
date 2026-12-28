@@ -1,5 +1,5 @@
 # Portable report snapshots and Quarto rendering. No Shiny state is read here.
-REPORT_TEMPLATE_VERSION <- "0.14.0"
+REPORT_TEMPLATE_VERSION <- "0.15.0"
 
 report_quarto_locations <- function() {
   if (.Platform$OS.type == "windows") {
@@ -173,6 +173,8 @@ report_qc_assessment <- function(result) {
 report_pca_snapshot <- function(result) {
   fit <- result$selected_pca
   if (is.null(fit) || inherits(fit, "error")) return(list(available = FALSE,
+    settings = if (!is.null(result$pca_snapshot$qc_mode))
+      report_setting_values(list(qc_mode = result$pca_snapshot$qc_mode)),
     message = if (inherits(fit, "error")) conditionMessage(fit) else "PCA was not available for this workflow."))
   scores <- report_plain_table(pca_scores_export(fit))
   loadings <- report_plain_table(pca_loadings_export(fit))
@@ -225,17 +227,20 @@ write_report_source <- function(result, directory, template_path = metlip_report
     plot <- result$plots[[key]]
     layout <- result$plot_layouts[[key]]
     if (is.null(layout)) layout <- capture_plot_layout(key, plot, size = size)
+    # Increase image density without changing the dashboard's logical canvas,
+    # panel sizes, zoom or the display dimensions stored in the snapshot.
+    dpi <- if (key %in% c("comparison_left", "comparison_right")) 300 else layout$res
     if (layout$profile != "plain") {
       parts <- plot_legend_parts(plot)
       catalog$legend_paths[[i]] <- paste0("figures/", write_legend_images(parts,
-        figure_directory, analysis_text(key, terms$id), dpi = layout$res))
+        figure_directory, analysis_text(key, terms$id), dpi = dpi))
       if (is.null(parts$legend)) catalog$legend_paths[[i]] <- character()
       catalog$legend_inline[i] <- identical(layout$legend_position, "right") && plot_legend_fits(parts, layout)
     }
     plot <- plot_display(plot, layout$profile, c(layout$width, layout$height))
     ggplot2::ggsave(file.path(directory, catalog$path[i]), plot = plot,
       device = "png", width = layout$width, height = layout$height, units = "in",
-      dpi = layout$res, bg = "white", limitsize = FALSE)
+      dpi = dpi, bg = "white", limitsize = FALSE)
     catalog$display_width[i] <- as.integer(round(layout$width * layout$res))
     catalog$display_height[i] <- as.integer(round(layout$height * layout$res))
     catalog$layout[[i]] <- layout

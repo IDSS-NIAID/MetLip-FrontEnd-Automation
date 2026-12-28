@@ -9,7 +9,7 @@ test_that("Dark 2 extends the original ColorBrewer swatches for longer legends",
 
 test_that("palette edits are scoped to the active field and whole-palette changes clear overrides", {
   # Exercise editor behavior independently of the palette providers.
-  catalog <- data.frame(id = c("Dark 2", "Test"), source = c("Default", "ggsci"), label = c("Dark 2", "Test"))
+  catalog <- data.frame(id = c(pca_default_palette, "Test"), source = c("ggsci", "Default"), label = c("NPG (Nature)", "Test"))
   testthat::local_mocked_bindings(pca_palette_catalog = function() catalog,
     pca_palette_colors = function(id, groups) stats::setNames(
       rep_len(if (id == "Test") "#555555" else "#111111", length(groups)), groups))
@@ -17,7 +17,7 @@ test_that("palette edits are scoped to the active field and whole-palette change
   metadata <- data.frame(ID = 1:4, Batch = c("2", NA, "1", "2"), Treatment = c("1", "2", "1", "2"))
   spec <- shiny::reactive(metadata_color_spec(metadata, field(), "categorical"))
   shiny::testServer(pca_palette_server, args = list(field = field, spec = spec, no_field = "Choose a field."), {
-    edit <- list(field = "Batch", palette = "Dark 2", group = "2", hex = "#aBc123")
+    edit <- list(field = "Batch", palette = pca_default_palette, group = "2", hex = "#aBc123")
     session$setInputs(edit = edit)
     expect_identical(colors(), c("1" = "#111111", "2" = "#ABC123"))
     expect_match(as.character(output$groups$html), "Fixed grey")
@@ -29,7 +29,7 @@ test_that("palette edits are scoped to the active field and whole-palette change
     expect_identical(colors()[["2"]], "#111111")
     field("Batch")
     expect_identical(colors()[["2"]], "#ABC123")
-    session$setInputs(choose = list(field = "Batch", palette = "Dark 2", restore = TRUE))
+    session$setInputs(choose = list(field = "Batch", palette = pca_default_palette, restore = TRUE))
     expect_identical(colors()[["2"]], "#111111")
     expect_match(as.character(output$groups$html), "#111111", fixed = TRUE)
     session$setInputs(edit = utils::modifyList(edit, list(hex = "#345678")))
@@ -39,12 +39,13 @@ test_that("palette edits are scoped to the active field and whole-palette change
   })
 })
 
-test_that("the palette chooser starts with Dark 2 and the five journal palettes in order", {
+test_that("the palette chooser starts with NPG (Nature) and retains Dark 2", {
   catalog <- build_pca_palette_catalog("Ostracion_cubicus")
   testthat::local_mocked_bindings(pca_palette_catalog = function() catalog)
-  expect_identical(unique(catalog$source), c("Default", "ggsci", "fishualize"))
-  expect_identical(catalog$label, c("Dark 2", "NPG (Nature)", "AAAS (Science)", "NEJM",
-    "Lancet", "JAMA", "Yellow boxfish (Ostracion cubicum)"))
+  expect_identical(unique(catalog$source), c("ggsci", "Default", "fishualize"))
+  expect_identical(catalog$id[1], pca_default_palette)
+  expect_identical(catalog$label, c("NPG (Nature)", "AAAS (Science)", "NEJM",
+    "Lancet", "JAMA", "Dark 2", "Yellow boxfish (Ostracion cubicum)"))
   for (i in which(catalog$source == "ggsci")) {
     factory <- getExportedValue("ggsci", paste0("pal_", catalog$family[i]))
     colors <- unname(pca_palette_colors(catalog$id[i], letters[1:12]))

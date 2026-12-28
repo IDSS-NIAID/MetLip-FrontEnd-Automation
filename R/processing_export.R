@@ -202,7 +202,7 @@ result_table_catalog <- function(result) {
       "Fitted samples in rows and fitted lipids in columns. These are the exact fitted values after only the selected adjustments. No centering/scaling retains all features. See PCA settings for adjustment and QC choices.",
       matrix_table(pca$analysis_matrix))
     add("pca_scores", "PCA scores", "PCA", "PCA_scores.csv",
-      "Scores for the selected PCA scope, with sample metadata and roles identifying study, fitted QC or projected QC samples.", pca_scores_export(pca))
+      "Scores for the selected PCA scope with sample metadata and sample roles.", pca_scores_export(pca))
     add("pca_loadings", "PCA loadings", "PCA", "PCA_loadings.csv",
       "Committed PCA rotation coefficients for the fitted lipid features.", pathway_export_features(pca$loadings, pca$pathway_annotation))
     add("pca_variance", paste("PCA", tolower(pca_variance_label(pca))), "PCA", "PCA_explained_variance.csv",

@@ -120,7 +120,7 @@ pathway_spec <- function(annotation, field, mode = "categorical", colors = NULL)
   spec$field <- field
   if (spec$mode == "categorical") {
     lev <- levels(spec$values)
-    spec$palette <- colors %||% pca_palette_colors("Dark 2", lev)
+    spec$palette <- colors %||% pca_palette_colors(pca_default_palette, lev)
   }
   spec
 }

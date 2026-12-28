@@ -139,13 +139,13 @@ test_that("all PCA and comparison views reach PDF archives and the portable repo
   captured <- new.env(parent = emptyenv())
   shiny::testServer(pca_server, args = list(current_result = function() fixture$selected), {
     session$setInputs(x = "PC1", y = "PC2", color = "Group", color_mode = "categorical", shape = ".Role",
-      labels = FALSE, top_n = 4, qc_mode = "project", feature_color = "", feature_mode = "categorical", feature_shape = "",
+      labels = FALSE, top_n = 4, qc_mode = "exclude", feature_color = "", feature_mode = "categorical", feature_shape = "",
       pairs = c("PC1", "PC2"), biplot_top_n = 4, biplot_multiplier = 1, biplot_labels = FALSE,
       biplot_feature_color = "", biplot_feature_mode = "categorical")
     session$setInputs(loadings_brush_end = list(generation = zoom_generation$loadings,
       brush = list(xmin = -.2, xmax = .2, ymin = -.1, ymax = .1)))
     session$setInputs(`scores_palette-edit` = list(field = "Group", group = "Control",
-      palette = "Dark 2", hex = "#4455AA"))
+      palette = "ggsci / NPG / nrc", hex = "#4455AA"))
     captured$pca <- pca_snapshot()
     expect_setequal(names(captured$pca$plots), paste0("pca_", c("scores", "loadings", "biplot", "pairs", "scree")))
     expect_equal(captured$pca$zoom$loadings$xlim, c(-.2, .2))
@@ -177,6 +177,16 @@ test_that("all PCA and comparison views reach PDF archives and the portable repo
     layout <- result$plot_layouts[[key]]
     expect_equal(dimensions[2] / dimensions[1], layout$width / layout$height, tolerance = .003)
     expect_equal(report$plots$layout[[i]], layout)
+    if (key %in% c("comparison_left", "comparison_right")) {
+      expect_lt(max(abs(dimensions - c(layout$height, layout$width) * 300)), 1)
+      expect_equal(report$plots$display_width[i], round(layout$width * layout$res))
+      legends <- report$plots$legend_paths[[i]]
+      expect_gt(length(legends), 0L)
+      for (path in legends) {
+        legend <- png::readPNG(file.path(directory, "report", path), native = TRUE)
+        expect_gte(ncol(legend), floor(2.55 * 300))
+      }
+    }
   }
   # Compare a report image with the same view rendered using the screen layout.
   key <- "pca_loadings"; layout <- result$plot_layouts[[key]]
@@ -243,6 +253,33 @@ test_that("report figure helpers retain older snapshots without geometry", {
   expect_false(grepl("--legend-share", html, fixed = TRUE))
 })
 
+test_that("report comparisons use paired captions and keep a single available side", {
+  helpers <- new.env(parent = globalenv())
+  sys.source(metlip_processing_resource("reports", "report_helpers.R"), envir = helpers)
+  keys <- c("comparison_left", "comparison_right")
+  r <- list(plots = data.frame(key = keys, title = keys, path = paste0(keys, ".png")),
+    comparison_view = list(settings = data.frame(
+      Field = c("diagnostic", "left_method", "left_scaling", "right_method", "right_scaling", "transform"),
+      Value = c("scores", "tsn", "pareto", "pqn", "unit", "log2"))))
+  render <- function(r) paste(capture.output(helpers$report_figures(r, keys, comparison = TRUE)), collapse = "\n")
+  both <- render(r)
+  expect_match(both, 'class="comparison-grid"', fixed = TRUE)
+  expect_match(both, 'id="comparison-left">Left · Total sum', fixed = TRUE)
+  expect_match(both, 'id="comparison-right">Right · PQN', fixed = TRUE)
+  expect_match(both, "PCA scores · Log2 · Pareto", fixed = TRUE)
+  expect_match(both, "Figure 1.", fixed = TRUE)
+  expect_match(both, "Figure 2.", fixed = TRUE)
+  expect_length(regmatches(both, gregexpr("data-enlarge-figure", both, fixed = TRUE))[[1]], 2L)
+  r$plots <- r$plots[2, , drop = FALSE]
+  r$comparison_view$settings$Value[1] <- "density"
+  single <- render(r)
+  expect_match(single, "Sample density curves", fixed = TRUE)
+  expect_match(single, "comparison_right.png", fixed = TRUE)
+  expect_false(grepl("comparison_left|Log2|Unit variance", single))
+  r$comparison_view <- NULL
+  expect_match(render(r), "Exploratory comparison", fixed = TRUE)
+})
+
 test_that("sample and feature palettes follow matching PCA legends in both assays", {
   color_for <- function(plot, group, aesthetic = "colour") {
     scale <- ggplot2::ggplot_build(plot)$plot$scales$get_scales(aesthetic)
@@ -258,18 +295,18 @@ test_that("sample and feature palettes follow matching PCA legends in both assay
       session$setInputs(color = "Group", pairs = c("PC1", "PC2"), biplot_top_n = 12,
         `pathways-file_0` = data.frame(name = "pathways.csv", datapath = path), `pathways-key` = "ID",
         feature_color = "Pathway", biplot_feature_color = "Pathway")
-      expect_identical(scores_palette$selected(), "Dark 2")
-      expect_identical(unname(scores_palette$colors()), grDevices::palette.colors(2L, "Dark 2"))
-      expect_identical(loadings_palette$selected(), "fishualize / Oncorhynchus kisutch")
-      expect_identical(unname(loadings_palette$colors()),
-        toupper(substr(fishualize::fish(2, option = "Oncorhynchus_kisutch"), 1, 7)))
+      nature <- "ggsci / NPG / nrc"
+      expect_identical(scores_palette$selected(), nature)
+      expect_identical(loadings_palette$selected(), nature)
+      expect_identical(scores_palette$colors(), pca_palette_colors(nature, c("Control", "Treatment")))
+      expect_identical(loadings_palette$colors(), pca_palette_colors(nature, c("A & B", "C")))
       expect_identical(names(scores_palette$colors()), c("Control", "Treatment"))
       expect_identical(names(loadings_palette$colors()), c("A & B", "C"))
       before <- fit()$scores
       session$setInputs(`scores_palette-edit` = list(field = "Group", group = "Control",
-        palette = "Dark 2", hex = "#012345"),
+        palette = nature, hex = "#012345"),
         `loadings_palette-edit` = list(field = "Pathway", group = "A & B",
-          palette = "fishualize / Oncorhynchus kisutch", hex = "#ab34ef"))
+          palette = nature, hex = "#ab34ef"))
       for (kind in c("scores", "pairs", "biplot"))
         expect_identical(color_for(make_plot(kind), "Control"), "#012345")
       expect_identical(color_for(make_plot("loadings"), c("A & B", NA)), c("#AB34EF", "grey65"))

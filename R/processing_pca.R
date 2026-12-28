@@ -2,14 +2,12 @@
 # the existing app dependencies (stats, ggplot2, shiny, DT and zip).
 # Rows = selected fitting samples; columns = lipid features.
 
-pca_qc_choices <- c("Study samples only (exclude QCs)" = "exclude",
-  "Study fit + QC projections (QCs do not affect fit)" = "project",
-  "Fit study samples + eligible QCs together" = "include")
+pca_qc_choices <- c("Exclude QCs" = "exclude", "Include QCs" = "include")
 
 pca_sample_scope <- function(qc_mode) switch(qc_mode,
-  exclude = "Fit on study samples only; QCs excluded from PCA",
+  exclude = "Fit on study samples only (QCs excluded)",
   project = "Fit on study samples; eligible QCs projected with fixed study preprocessing",
-  include = "Fit on study samples and eligible QCs together; means, SDs and loadings use both")
+  include = "Fit on study samples and eligible QCs together")
 
 pca_scope_caption <- function(pca) {
   paste0(pca$settings$sample_scope, ". Color and shape change only the display.")
@@ -55,7 +53,7 @@ pca_stage_matrix <- function(result, stage = c("tsn", "imputed")) {
 fit_lipid_pca <- function(result, stage = c("tsn", "imputed"),
                           transform = c("log2", "none"),
                           scaling = c("pareto", "unit", "none", "as_is"),
-                          qc_mode = c("project", "exclude", "include")) {
+                          qc_mode = c("exclude", "include", "project")) {
   stage <- match.arg(stage)
   transform <- match.arg(transform)
   scaling <- match.arg(scaling)
@@ -315,7 +313,7 @@ pca_point_layers <- function(d, color = "", shape = ".Role", size = 2.8, alpha =
   layers <- list(do.call(ggplot2::geom_point, args))
   if (nzchar(color)) {
     scale <- if (is.factor(d$.color)) {
-      if (is.null(colors)) colors <- pca_palette_colors("Dark 2", levels(d$.color))
+      if (is.null(colors)) colors <- pca_palette_colors(pca_default_palette, levels(d$.color))
       ggplot2::scale_color_manual(name = pca_metadata_label(color), values = colors,
         limits = c(levels(d$.color), if (anyNA(d$.color)) NA_character_), na.value = "grey65", drop = FALSE)
     } else pca_color_scale(color, "continuous")
@@ -568,7 +566,7 @@ pca_biplot_plot <- function(prepared, scores_colors = NULL, arrow_colors = NULL)
 
 pca_biplot_methods <- function() c(
   "Biplot sample positions are unchanged PCA scores. Arrows are raw rotation coefficients multiplied by one common positive display multiplier c; the top/right loading axes divide score-axis coordinates by c. These are separate units.",
-  "Automatic c = 0.75 * min(Sx/Lx, Sy/Ly), multiplied by the user setting. Sx and Sy are maximum absolute scores among samples used to fit PCA; Lx and Ly are maximum absolute coefficients across all fitted features on those PCs. The 0.75 factor is a layout choice. Feature selection, projected QCs, color, shape, resizing and zoom do not change c. Including QCs in the fit can change c.",
+  "Automatic c = 0.75 * min(Sx/Lx, Sy/Ly), multiplied by the user setting. Sx and Sy are maximum absolute scores among samples used to fit PCA. Lx and Ly are maximum absolute coefficients across all fitted features on those PCs. The 0.75 factor is a layout choice. Feature selection, color, shape, resizing and zoom do not change c. Including QCs in the fit can change c.",
   "Top-N is a display ranking by the sum of squared rotation coefficients on the selected PCs, with ties in fitted-feature order. Additional selections are included even outside the top-N. Larger absolute coefficients indicate larger weights in these PCs under the chosen preprocessing, not proven biological importance.",
   "For an above-center feature value, a positive coefficient contributes positively to that PC score; a negative coefficient contributes in the opposite direction. Coefficients are not feature-PC correlations, effect sizes or significance measures. Angles between raw loading arrows should not automatically be interpreted as feature-feature correlations.",
   "For fitted sample i and feature j, the selected-PC approximation is Z_hat_ij = T_ik * V_jk + T_il * V_jl. If displayed arrow endpoints replace V, divide the inner product by c. Z is the analysis matrix after the selected adjustments.",
@@ -841,8 +839,8 @@ pca_ui <- function(id) {
     shiny::p("With processing enabled, enter a selection rationale and commit your workflow in Compare preprocessing to open PCA. Prepared data: choose Skip processing in the sidebar, review inputs, then Load prepared data. PCA and downloads use the sidebar adjustments immediately; all default to None."),
     shiny::uiOutput(ns("status")),
     pathway_ui(ns("pathways")),
-    shiny::selectInput(ns("qc_mode"), "QC handling in final PCA", choices = pca_qc_choices, selected = "project", width = "100%"),
-    shiny::helpText("Study samples only removes QCs from PCA outputs. Projection shows eligible QCs without changing study centers, scales, loadings or explained variance. Fitting study + QCs recalculates these using both and can change sample structure. These choices do not rerun filtering, imputation, normalization or QC eligibility."),
+    shiny::selectInput(ns("qc_mode"), "QC handling in final PCA", choices = pca_qc_choices, selected = "exclude", width = "100%"),
+    shiny::helpText("By default, PCA excludes QCs from the fit and scores. Fitting eligible QCs alongside study samples and any included blanks can change the components and explained variance. This choice affects PCA only."),
     shiny::checkboxInput(ns("wide"), "Use full width for figures", TRUE),
     shiny::fluidRow(
       shiny::column(2, shiny::selectInput(ns("x"), "X component", choices = character())),
@@ -961,11 +959,11 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
       r <- tryCatch(current_result(), shiny.silent.error = function(e) NULL)
       if (is.null(r)) return(list(fit = NULL,
         error = "Enter a selection rationale and commit your workflow in Compare preprocessing to see PCA. For prepared data, review and load the inputs first."))
+      qc_mode <- if (identical(input$qc_mode, "include")) "include" else "exclude"
       tryCatch({
-        qc_mode <- if (is.null(input$qc_mode)) "project" else input$qc_mode
         p <- fit_lipid_pca(r, "tsn", r$selection$transform, r$selection$scaling, qc_mode = qc_mode)
         list(fit = p, error = NULL)
-      }, error = function(e) list(fit = NULL, error = conditionMessage(e)))
+      }, error = function(e) list(fit = NULL, error = conditionMessage(e), qc_mode = qc_mode))
     })
     fit <- shiny::reactive({
       state <- fit_state()
@@ -1031,10 +1029,10 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
       shiny::div(class = "notice", shiny::p(context), shiny::p(s$sample_scope),
         if (!is.null(state$fit$qc_eligibility) && any(!state$fit$qc_eligibility$Eligible))
           shiny::p(paste("Incomplete QCs excluded (no imputation):", paste(state$fit$qc_eligibility$Acquired_Sample_ID[!state$fit$qc_eligibility$Eligible], collapse = ", "))),
-        paste(s$study_samples, "study samples |", s$blank_samples %||% 0L, "blanks fitted |", s$fitted_qcs, "QCs fitted |", s$projected_qcs,
-        "QCs projected |", s$excluded_qcs, "eligible QCs excluded |", s$fitted_features,
+        paste(s$study_samples, "study samples |", s$blank_samples %||% 0L, "blanks fitted |", s$fitted_qcs, "QCs fitted |",
+        s$excluded_qcs, "eligible QCs excluded |", s$fitted_features,
         analysis_text("fitted lipids |", s), s$omitted_constant_features, "constant features omitted |", s$available_PCs, "nonzero PCs |", eligible, "PCs meet the 5% cutoff"),
-        if (s$eligible_qcs == 0L) shiny::p("No eligible QCs are available for this workflow; PCA uses study samples only."),
+        if (s$eligible_qcs == 0L) shiny::p("No eligible QCs are available for this workflow."),
         if (eligible == 1L) shiny::p("Only one PC meets the 5% cutoff. Scores and loadings are one-dimensional; biplot and pairs require two qualifying components."),
         if (eligible == 0L) shiny::p("No PCs meet the 5% cutoff. Component contributions, tables and model downloads remain available."))
     })
@@ -1065,8 +1063,7 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
       "Choose a field under Color scores by metadata.", field_label = pca_metadata_label)
     loadings_palette <- pca_palette_server("loadings_palette", shiny::reactive(view()$feature_color),
       shiny::reactive(pathway_spec(pathways$annotation(), view()$feature_color, view()$feature_mode)),
-      "In Loadings, choose a field under Color loadings by pathway. Upload pathway annotations to enable that selector.",
-      default_palette = "fishualize / Oncorhynchus kisutch")
+      "In Loadings, choose a field under Color loadings by pathway. Upload pathway annotations to enable that selector.")
     export_view <- shiny::reactive(c(view(), biplot_view(), list(
       scores_palette = scores_palette$selected(), scores_colors = scores_palette$colors(),
       loadings_palette = loadings_palette$selected(), loadings_colors = loadings_palette$colors())))
@@ -1231,7 +1228,8 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
     pca_snapshot <- shiny::reactive({
       if (is.null(tryCatch(current_result(), shiny.silent.error = function(e) NULL))) return(NULL)
       state <- fit_state()
-      if (!is.null(state$error)) return(list(fit = simpleError(state$error), pathway_annotation = pathways$annotation(), view = list(), plots = list(), plot_errors = list()))
+      if (!is.null(state$error)) return(list(fit = simpleError(state$error), qc_mode = state$qc_mode,
+        pathway_annotation = pathways$annotation(), view = list(), plots = list(), plot_errors = list()))
       plots <- lapply(plot_kinds, function(kind)
         tryCatch(draw(kind), error = identity))
       names(plots) <- paste0("pca_", plot_kinds)

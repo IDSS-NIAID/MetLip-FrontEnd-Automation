@@ -104,11 +104,15 @@ Upload processing data and metadata independently of the first two tabs. Choose 
 
 In **Compare preprocessing**, Left scaling and Right scaling both start with **Z-scaling**. The other choices are Pareto, Center only, and None, in that order. When you commit a workflow for PCA and exports, **Feature scaling** defaults to Pareto for lipidomics and Z-scaling for metabolomics.
 
-In PCA, open **Palette chooser** after **Tables** to edit categorical group colors. **Scores** start with **Dark 2** and **Loadings** with **Coho salmon** (*Oncorhynchus kisutch*). Both menus list Dark 2 first, followed by five ggsci palettes (NPG, AAAS, NEJM, Lancet, JAMA) and then fishualize palettes sorted by common name. Search by common or scientific name, or enter a hex color beside a group. Sample colors also appear in Pairs and Biplot. Biplot arrows use the Loadings colors when both views use the same categorical pathway field.
+Final PCA defaults to **Exclude QCs**. Choose **Include QCs** to fit eligible QCs alongside the study samples and any included blanks. **Compare preprocessing** still projects QCs onto the study fit.
+
+In PCA, open **Palette chooser** after **Tables** to edit categorical group colors. Both **Scores** and **Loadings** start with **NPG (Nature)** at the top of the menu. The other journal palettes, Dark 2 and fishualize palettes remain available. Search by common or scientific name, or enter a hex color beside a group. Sample colors also appear in Pairs and Biplot. Biplot arrows use the Loadings colors when both views use the same categorical pathway field.
 
 Downloads include CSV/TSV matrices, PDFs, PCA models, ZIP bundles, HTML reports and portable report sources. Plot downloads preserve screen canvas dimensions, axis layout, display settings and zoom. Scores, loadings, biplot and the full pairs grid share the same plotting area and use the latest measured size across those tabs after resizing. Hidden tabs retain their measurements; plots not yet viewed use the corresponding container size when available. Long legends continue separately without reducing the plotting area.
 
-Reports include all available PCA figures (scores, loadings, biplot, pairs and scree) and the current left/right exploratory comparison views, labeled separately from the committed workflow. Report images scale proportionally, and the source archive retains their captured geometry and settings. Reports use template 0.14.0 and snapshot schema 6 with older-field compatibility. Normalization-factor tables and exports remain available; the retired factor plot remains excluded. Results and exports belong to the current session and use temporary storage.
+Reports open with the selected workflow, QC criteria and recorded rationale. The run overview stays above the contents links on wide screens and collapses on smaller screens. Expand the supporting evidence, settings and methods for details. Printing expands the sections automatically.
+
+Reports include all available PCA figures (scores, loadings, biplot, pairs and scree). The current exploratory comparison views appear side by side when space allows. Both comparisons and their legends render at 300 DPI and retain the captured geometry and zoom. Reports use template 0.15.0 and snapshot schema 6 with older-field compatibility. Results and exports belong to the current session and use temporary storage.
 
 ### 4. Omics Stitching (v2.12.7)
 

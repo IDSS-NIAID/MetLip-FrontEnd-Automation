@@ -17,6 +17,39 @@ pca_commit_fixture <- function() {
   list(processed = processed, prepared = prepared)
 }
 
+test_that("final PCA excludes QCs by default and exports only the chosen fitted samples", {
+  expect_identical(pca_qc_choices, c("Exclude QCs" = "exclude", "Include QCs" = "include"))
+  fixture <- pca_commit_fixture()
+  chosen <- candidate_result(run_comparison(fixture$processed), "tsn", "none", "pareto", "Reviewed.")
+  expect_identical(selected_diagnostics(chosen)$selected_pca$settings$qc_mode, "exclude")
+  shiny::testServer(pca_server, args = list(current_result = function() chosen), {
+    expect_identical(fit()$settings$qc_mode, "exclude")
+    for (mode in c("include", "exclude")) {
+      session$setInputs(qc_mode = mode)
+      ids <- c(paste0("S", 1:9), if (mode == "include") paste0("QC_", 1:3))
+      tables <- result_table_catalog(apply_pca_snapshot(chosen, pca_snapshot()))
+      settings <- tables$pca_settings$data
+      expect_identical(settings$Value[settings$Setting == "qc_mode"], mode)
+      expect_setequal(tables$analysis_matrix$data$Acquired_Sample_ID, ids)
+      expect_setequal(tables$pca_scores$data$Acquired_Sample_ID, ids)
+      expect_equal(nrow(tables$qc_analysis_matrix$data), 0L)
+    }
+  })
+  chosen$qc_normalized[1, 1] <- NA_real_
+  shiny::testServer(pca_server, args = list(current_result = function() chosen), {
+    session$setInputs(qc_mode = "include")
+    expect_s3_class(pca_snapshot()$fit, "error")
+    expect_identical(pca_snapshot()$qc_mode, "include")
+  })
+  shiny::testServer(comparison_server, args = list(base_result = function() fixture$processed), {
+    session$setInputs(left_method = "tsn", left_scale = "pareto", right_method = "pqn", right_scale = "unit",
+      transform = "none", color = ".Role", color_mode = "categorical", scope = "all", plot = "scores",
+      sample = "", feature = "F1", observed = FALSE, compare = 1)
+    expect_identical(left_fit()$settings$projected_qcs, 3L)
+    expect_identical(right_fit()$settings$projected_qcs, 3L)
+  })
+})
+
 test_that("PCA tab requires a current committed rationale and re-locks on changes", {
   fixture <- pca_commit_fixture()
   messages <- new.env(parent = emptyenv())

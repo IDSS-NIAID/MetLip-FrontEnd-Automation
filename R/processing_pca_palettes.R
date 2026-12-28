@@ -1,3 +1,5 @@
+pca_default_palette <- "ggsci / NPG / nrc"
+
 # The catalog stores names and arguments. Only the selected palette generates colors.
 build_pca_palette_catalog <- function(species = as.character(fishualize::fish_palettes())) {
   journals <- data.frame(
@@ -16,9 +18,9 @@ build_pca_palette_catalog <- function(species = as.character(fishualize::fish_pa
   fish <- data.frame(source = "fishualize", family = "", palette = species,
     label = labels, id = paste("fishualize", scientific, sep = " / "))
 
-  rbind(data.frame(source = "Default", family = "", palette = "Dark 2",
+  rbind(journals, data.frame(source = "Default", family = "", palette = "Dark 2",
       label = "Dark 2", id = "Dark 2"),
-    journals, fish[order(fish$label), ])
+    fish[order(fish$label), ])
 }
 
 pca_palette_catalog <- local({
@@ -77,7 +79,7 @@ pca_palette_ui <- function(id, title) {
   shiny::column(6, shiny::h4(title), shiny::uiOutput(ns("controls")), shiny::uiOutput(ns("groups")))
 }
 
-pca_palette_server <- function(id, field, spec, no_field, field_label = identity, default_palette = "Dark 2") {
+pca_palette_server <- function(id, field, spec, no_field, field_label = identity) {
   shiny::moduleServer(id, function(input, output, session) {
     palettes <- shiny::reactiveValues()
     overrides <- shiny::reactiveValues()
@@ -88,7 +90,7 @@ pca_palette_server <- function(id, field, spec, no_field, field_label = identity
       nzchar(field()) && !inherits(current, "error") && is.factor(current$values)
     })
     selected <- shiny::reactive({
-      if (active()) palettes[[field()]] %||% default_palette
+      if (active()) palettes[[field()]] %||% pca_default_palette
     })
     base_colors <- shiny::reactive({
       if (active()) pca_palette_colors(selected(), levels(mapping()$values))
@@ -114,6 +116,7 @@ pca_palette_server <- function(id, field, spec, no_field, field_label = identity
       selected_id <- shiny::isolate(selected())
       groups <- factor(catalog$source, levels = unique(catalog$source))
       choices <- split(stats::setNames(catalog$id, catalog$label), groups)
+      names(choices)[names(choices) == "Default"] <- "Base R"
       shiny::div(`data-palette-field` = field(), `data-palette-event` = session$ns("choose"),
         heading, shiny::selectizeInput(session$ns("palette"), "Whole-plot palette", choices,
           selected = selected_id, width = "100%",

@@ -1,5 +1,34 @@
 // Optional enhancement: the report remains readable without JavaScript.
 document.addEventListener('DOMContentLoaded', () => {
+  // Keep one overview. Its original location is also the print and no-script fallback.
+  const overview = document.getElementById('run-overview');
+  const sidebar = document.querySelector('#quarto-sidebar-toc-left');
+  const main = document.querySelector('#quarto-document-content');
+  if (overview && sidebar && main) {
+    const origin = overview.parentElement;
+    const wide = window.matchMedia('(min-width: 768px)');
+    let printing = false;
+    const placeOverview = () => {
+      if (printing) return;
+      const inSidebar = wide.matches && getComputedStyle(sidebar).display !== 'none';
+      (inSidebar ? sidebar : main).prepend(overview);
+      overview.open = inSidebar;
+    };
+    placeOverview();
+    wide.addEventListener('change', placeOverview);
+    // Chrome also fires a width change when it switches to paper dimensions.
+    window.addEventListener('beforeprint', () => {
+      printing = true;
+      origin.append(overview);
+    });
+    window.addEventListener('afterprint', () => {
+      printing = false;
+      placeOverview();
+    });
+  }
+  document.querySelectorAll('a[href="#data-index"]').forEach(link => {
+    link.addEventListener('click', () => { document.getElementById('data-index').open = true; });
+  });
   if (typeof HTMLDialogElement !== 'undefined') {
     const dialog = document.createElement('dialog');
     dialog.className = 'report-dialog';

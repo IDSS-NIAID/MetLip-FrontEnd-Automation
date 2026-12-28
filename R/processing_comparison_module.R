@@ -39,7 +39,7 @@ comparison_ui <- function(id, processing_ns = identity) {
     shiny::fluidRow(shiny::column(6, shiny::selectInput(ns("sample"), "Highlight sample", choices = c("None" = ""))),
       shiny::column(6, shiny::selectInput(ns("feature"), "Inspect feature", choices = character()))),
     shiny::checkboxInput(ns("observed"), "Observed-only distribution and feature plots (PCA still uses shared imputation)", FALSE),
-    shiny::helpText("Drag a box to zoom. Double-click or click Reset zoom to restore the full view. For plots with multiple panels, zoom focuses the selected panel."),
+    shiny::helpText("In PCA scores, click a point to highlight that sample in both views. Drag a box to zoom. Double-click or click Reset zoom to restore the full view. For plots with multiple panels, zoom focuses the selected panel."),
     shiny::fluidRow(class = "comparison-plots",
       shiny::column(6, shiny::selectInput(ns("left_method"), "Left normalization", method_choices, selected = defaults$left_method),
         shiny::selectInput(ns("left_scale"), "Left scaling", scale_choices, selected = defaults$left_scale),
@@ -180,9 +180,9 @@ comparison_server <- function(id, base_result, plot_geometry = function() list()
       widget(scales())
     }, server = TRUE)
     left_fit <- shiny::reactive(tryCatch(fit_lipid_pca(candidate_result(current(), input$left_method, input$transform, input$left_scale),
-      "tsn", input$transform, input$left_scale), error = identity))
+      "tsn", input$transform, input$left_scale, qc_mode = "project"), error = identity))
     right_fit <- shiny::reactive(tryCatch(fit_lipid_pca(candidate_result(current(), input$right_method, input$transform, input$right_scale),
-      "tsn", input$transform, input$right_scale), error = identity))
+      "tsn", input$transform, input$right_scale, qc_mode = "project"), error = identity))
     source_plot <- function(side) {
       method <- if (side == "left") input$left_method else input$right_method
       shiny::validate(normalization_method_error(method))

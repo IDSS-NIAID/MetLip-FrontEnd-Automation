@@ -136,16 +136,88 @@ report_method <- function(x) {
   choices <- c(none = "No additional normalization", tsn = "Total sum", median = "Median", pqn = "PQN")
   if (length(x) == 1L && x %in% names(choices)) unname(choices[x]) else x
 }
+report_scaling <- function(key) {
+  scales <- c(as_is = "None — no centering or scaling", none = "Center only", pareto = "Pareto", unit = "Z-scaling (unit variance)")
+  if (key %in% names(scales)) unname(scales[key]) else key
+}
+report_run_overview <- function(r, terms) {
+  tags <- htmltools::tags
+  field <- function(label, value) tags$div(tags$dt(label), tags$dd(report_value(value, "Not provided")))
+  count <- function(key, label) tags$div(tags$strong(report_value(r$normalized_dimensions[key])), label)
+  report_emit(tags$details(id = "run-overview", open = NA,
+    tags$summary("Run overview"),
+    tags$div(class = "run-info",
+      tags$strong(class = "run-title", report_value(r$project_title)),
+      tags$div(terms$label),
+      tags$dl(field("Author", r$author), field("Completed", r$completed_at),
+        field("MetLip ID", r$metlip_id), field("TAS ID", r$tas_id)),
+      tags$div(class = "run-counts", count("samples", "Retained samples"), count("features", "Retained features")))))
+}
+
+report_qc_setting <- function(r, key) {
+  if (key %in% names(r$evaluation_context)) return(report_value(r$evaluation_context[[key]], "None"))
+  report_setting(r$evaluation_settings, key)
+}
+
+report_workflow_choices <- function(r) {
+  setting <- function(key) report_setting(r$settings, key)
+  selected <- function(key) report_setting(r$selection, key)
+  qc <- function(key) report_qc_setting(r, key)
+  percent <- function(value, multiplier = 100) {
+    number <- suppressWarnings(as.numeric(value))
+    if (is.finite(number)) paste0(number * multiplier, "%") else value
+  }
+  skipped <- isTRUE(r$processing_skipped) || setting("processing_mode") == "skip"
+  processing <- if (skipped) "Prepared data (processing skipped)" else
+    if (setting("processing_mode") == "process" || identical(r$processing_skipped, FALSE)) "Full processing" else "Not recorded"
+  blanks <- setting("include_blanks")
+  choices <- c("Processing mode" = processing,
+    "Include blanks" = switch(blanks, "TRUE" = "Yes", "FALSE" = "No", blanks),
+    "Unmatched samples excluded" = if (is.null(r$excluded_samples)) "Not recorded" else report_value(r$excluded_samples, "None"))
+  audit <- r$duplicate_audit
+  if (!is.null(audit) && nrow(audit) > 0L) {
+    excluded <- unique(audit$Acquired_Sample_ID[audit$Decision == "Exclude ID"])
+    choices["Duplicate IDs excluded entirely"] <- report_value(excluded, "None")
+  }
+  if (!skipped) {
+    if (!is.null(r$presence_filter_status) && r$presence_filter_status %in% c("applied", "skipped"))
+      choices["Peak-picking notes filter"] <- if (r$presence_filter_status == "applied") "Applied" else "Skipped"
+    threshold <- suppressWarnings(as.numeric(setting("intensity_threshold")))
+    choices["Intensity threshold"] <- if (is.finite(threshold))
+      format(threshold, big.mark = ",", scientific = FALSE) else setting("intensity_threshold")
+    choices["Minimum detection"] <- percent(setting("min_presence"))
+    choices["Imputation fraction of feature minimum"] <- percent(setting("impute_fraction"))
+  }
+  choices["Sample normalization"] <- report_method(selected("method"))
+  if (!skipped) {
+    reference <- qc("reference")
+    choices["PQN reference population"] <- switch(reference,
+      study = if (blanks == "TRUE") "Study samples and included blanks" else "Study samples",
+      qc = "Eligible QCs", reference)
+    fields <- c(reference_pool = "Reference pool", pool = "QC pool field",
+      batch = "Batch field", exclude_qc = "Manually excluded QCs")
+    for (key in names(fields)) {
+      value <- report_value(r$evaluation_context[[key]], "")
+      if (nzchar(value)) choices[fields[[key]]] <- value
+    }
+    choices["Minimum QC detection"] <- percent(qc("detection"))
+    choices["Minimum observed QCs per feature"] <- qc("min_qc")
+    choices["QC RSD threshold"] <- percent(qc("rsd_limit"), 1)
+  }
+  transform <- selected("transform")
+  choices["PCA transformation"] <- switch(transform, none = "None", log2 = "Log2", transform)
+  choices["PCA centering and scaling"] <- report_scaling(selected("scaling"))
+  mode <- report_setting(r$pca$settings, "qc_mode")
+  choices["PCA QC handling"] <- switch(mode, exclude = "Exclude QCs", include = "Include eligible QCs",
+    project = "Project eligible QCs onto the study fit", report_setting(r$pca$settings, "sample_scope"))
+  data.frame("Processing decision" = names(choices), "Selected option" = unname(choices), check.names = FALSE)
+}
+
 report_workflow <- function(r) {
-  method <- report_method(report_setting(r$selection, "method"))
-  transform <- report_setting(r$selection, "transform")
-  scales <- c(as_is = "None — no centering or scaling", none = "Center only", pareto = "Pareto", unit = "Unit variance (Z-scaling)")
-  scale <- report_setting(r$selection, "scaling")
-  if (scale %in% names(scales)) scale <- unname(scales[scale])
-  report_emit(htmltools::tags$div(class = "workflow-strip",
-    htmltools::tags$span(htmltools::tags$strong("Sample normalization: "), method),
-    htmltools::tags$span(htmltools::tags$strong("PCA transformation: "), if (transform == "none") "None" else transform),
-    htmltools::tags$span(htmltools::tags$strong("PCA centering / scaling: "), scale)))
+  tags <- htmltools::tags
+  report_table(report_workflow_choices(r), labels = FALSE)
+  report_emit(tags$div(class = "selection-rationale", tags$strong("Selection rationale and limitations"),
+    tags$p(report_setting(r$selection, "rationale"))))
 }
 report_comparison <- function(r) {
   x <- r$comparison_scorecard
@@ -160,10 +232,7 @@ report_comparison <- function(r) {
 }
 report_qc_context <- function(r) {
   config <- r$evaluation_context
-  setting <- function(key) {
-    if (!is.null(config) && key %in% names(config)) return(report_value(config[[key]], "None"))
-    report_setting(r$evaluation_settings, key)
-  }
+  setting <- function(key) report_qc_setting(r, key)
   detection <- suppressWarnings(as.numeric(setting("detection")))
   threshold <- setting("rsd_limit")
   report_note(paste0("Recorded eligibility: detection fraction ", if (is.finite(detection)) report_number(100 * detection) else "Not recorded",
@@ -173,8 +242,8 @@ report_qc_context <- function(r) {
   if (is.null(config)) {
     report_note("QC pool, batch and manual-exclusion settings were not recorded in this older snapshot.")
   } else {
-    report_note(paste("QC pool:", if (!nzchar(config$pool)) "single assumed homogeneous pool" else paste("metadata field", config$pool),
-      "| Batch:", if (!nzchar(config$batch)) "all batches evaluated together" else paste("metadata field", config$batch),
+    report_note(paste("QC pool:", report_value(config$pool, "single assumed homogeneous pool"),
+      "| Batch:", report_value(config$batch, "all batches evaluated together"),
       "| Explicit QC exclusions:", length(config$exclude_qc), "."))
     if (identical(config$reference, "qc")) report_note(paste("PQN uses a QC-derived reference; QC precision is an in-sample assessment. Reference pool:",
       report_value(config$reference_pool, "All eligible reference QCs"), "."))
@@ -182,21 +251,47 @@ report_qc_context <- function(r) {
 }
 report_figure_state <- new.env(parent = emptyenv())
 report_figure_state$number <- 0L
-report_figures <- function(r, keys) {
+report_comparison_labels <- function(settings, key) {
+  value <- function(field) report_value(settings$Value[settings$Field == field], "")
+  side <- sub("^comparison_", "", key)
+  method <- report_method(value(paste0(side, "_method")))
+  heading <- if (side == "left") "Left" else "Right"
+  if (nzchar(method)) heading <- paste(heading, method, sep = " · ")
+  diagnostic <- value("diagnostic")
+  caption <- switch(diagnostic, scores = "PCA scores", loadings = "PCA loadings", pairs = "PCA pairs",
+    scree = "PCA component contributions", density = "Sample density curves", rle = "Relative log intensity",
+    distribution = "Sample distributions", qc_rsd = "QC precision", feature = "Feature by sample",
+    "Exploratory comparison")
+  # Transformation and scaling apply only to PCA diagnostics.
+  if (diagnostic %in% c("scores", "loadings", "pairs", "scree")) {
+    transform <- value("transform")
+    scale <- value(paste0(side, "_scaling"))
+    caption <- paste(c(caption, if (nzchar(transform)) switch(transform,
+      none = "No transformation", log2 = "Log2", transform),
+      if (nzchar(scale)) report_scaling(scale)), collapse = " · ")
+  }
+  list(title = heading, caption = caption)
+}
+report_figures <- function(r, keys, comparison = FALSE) {
   plots <- r$plots
   if (is.null(plots) || !nrow(plots)) return(invisible(NULL))
+  panels <- list()
   for (key in intersect(keys, plots$key)) {
     i <- match(key, plots$key)
     title <- plots$title[i]
     # Fixed internal keys, not uploaded labels, supply the fragment identifiers.
     anchor <- if (key == "qc_rsd") "qc-precision" else gsub("_", "-", key, fixed = TRUE)
-    cat("\n\n### ", htmltools::htmlEscape(title), " {#", anchor, "}\n\n", sep = "")
     report_figure_state$number <- report_figure_state$number + 1L
     number <- report_figure_state$number
     legends <- if ("legend_paths" %in% names(plots)) plots$legend_paths[[i]] else character()
     description <- if ("explanation" %in% names(plots)) report_value(plots$explanation[i], "") else ""
     if (!nzchar(description) || grepl("Committed normalization workflow", description, fixed = TRUE))
       description <- "Detailed figure context was not recorded in this older snapshot. The original axes and caption are retained."
+    if (comparison) {
+      labels <- report_comparison_labels(r$comparison_view$settings, key)
+      title <- labels$title
+      description <- labels$caption
+    }
     tags <- htmltools::tags
     layout <- if ("layout" %in% names(plots)) plots$layout[[i]] else NULL
     inline <- if ("legend_inline" %in% names(plots)) isTRUE(plots$legend_inline[i]) else length(legends) > 0
@@ -206,16 +301,28 @@ report_figures <- function(r, keys) {
       lapply(seq_along(legends), function(j) tags$img(src = legends[j], alt = paste(title, "legend", j)))))
     row_style <- if (!is.null(layout) && (inline || reserved)) sprintf(
       "--plot-share:%.8f;--legend-share:%.8f;--legend-basis:0px;--figure-gap:%.2fpx;", layout$width, layout$legend_width, layout$gap * layout$res) else NULL
-    report_emit(tags$figure(class = "report-figure", `aria-labelledby` = paste0("figure-caption-", number),
+    figure <- tags$figure(class = "report-figure", `aria-labelledby` = paste0("figure-caption-", number),
       tags$div(class = "metlip-figure", tags$div(class = "metlip-figure-row", style = row_style,
         tags$div(class = "metlip-figure-main", tags$img(src = plots$path[i], alt = paste(title, description),
           width = if (!is.null(layout)) plots$display_width[i] else NULL,
           height = if (!is.null(layout)) plots$display_height[i] else NULL)),
         if (inline) legend else if (reserved) tags$div(class = "metlip-legend-slot", `aria-hidden` = "true")),
         if (!inline && length(legends)) tags$div(class = "report-legend-continuation", legend)),
-      tags$button(type = "button", class = "figure-enlarge", `data-enlarge-figure` = "", hidden = NA, "Enlarge figure"),
-      tags$figcaption(id = paste0("figure-caption-", number), tags$strong(paste0("Figure ", number, ". ")), description)))
+      tags$button(type = "button", class = "figure-enlarge", `data-enlarge-figure` = "", hidden = NA,
+        `aria-label` = paste("Enlarge figure", number, title), "Enlarge figure"),
+      tags$figcaption(id = paste0("figure-caption-", number), tags$strong(paste0("Figure ", number, ". ")), description))
+    if (comparison) {
+      panels[[length(panels) + 1L]] <- tags$div(class = "comparison-panel", tags$h3(id = anchor, title), figure)
+    } else {
+      cat("\n\n### ", htmltools::htmlEscape(title), " {#", anchor, "}\n\n", sep = "")
+      report_emit(figure)
+    }
   }
+  if (length(panels)) report_emit(htmltools::tags$div(class = "comparison-grid", panels))
 }
-report_details_start <- function(title) report_emit(htmltools::HTML(paste0("<details class=\"report-details\"><summary>", htmltools::htmlEscape(title), "</summary>")))
+report_details_start <- function(title, id = NULL) {
+  report_emit(htmltools::HTML(paste0('<details class="report-details"',
+    if (!is.null(id)) paste0(' id="', htmltools::htmlEscape(id, attribute = TRUE), '"'),
+    '><summary>', htmltools::htmlEscape(title), '</summary>')))
+}
 report_details_end <- function() cat("\n</details>\n\n")

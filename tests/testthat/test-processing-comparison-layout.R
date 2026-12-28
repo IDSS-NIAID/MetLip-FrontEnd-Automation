@@ -89,7 +89,7 @@ test_that("PCA scores, loadings, biplot and pairs match through display and zoom
   shiny::testServer(pca_server, args = list(current_result = function() result), {
     session$setInputs(x = "PC1", y = "PC2", color = ".Role", color_mode = "auto",
       shape = ".Role", feature_color = "", feature_mode = "categorical", feature_shape = "",
-      labels = FALSE, top_n = 12, qc_mode = "project", pairs = c("PC1", "PC2", "PC3"),
+      labels = FALSE, top_n = 12, qc_mode = "exclude", pairs = c("PC1", "PC2", "PC3"),
       biplot_top_n = 4, biplot_multiplier = 1, biplot_labels = FALSE,
       biplot_feature_color = "", biplot_feature_mode = "categorical")
     original_rotation <- fit()$model$rotation

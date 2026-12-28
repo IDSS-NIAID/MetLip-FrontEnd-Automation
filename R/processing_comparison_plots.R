@@ -186,7 +186,8 @@ comparison_plot <- function(comparison, method, type = "density", fit = NULL, co
     if (!nrow(fit$scores)) return(empty_plot("No eligible samples for this PCA view."))
     if (type == "pairs") {
       if (length(pcs) < 2) return(empty_plot("Fewer than two nonzero PCs; pairs plot unavailable."))
-      return(pca_pairs_plot(fit, utils::head(pcs, 4), cf, color_mode))
+      colors <- if (is.factor(spec$values)) pca_palette_colors("Dark 2", levels(spec$values))
+      return(pca_pairs_plot(fit, utils::head(pcs, 4), cf, color_mode, colors = colors))
     }
     z$.x <- z[[pcx]]; z$.y <- if (nzchar(pcy)) z[[pcy]] else 0
     z$.highlight <- z$Acquired_Sample_ID == sample
@@ -197,7 +198,7 @@ comparison_plot <- function(comparison, method, type = "density", fit = NULL, co
       ggplot2::geom_point(data = z[z$.highlight, , drop = FALSE], size = 5, stroke = 1.5, shape = 1, color = "#d95f02") +
       ggplot2::labs(title = "PCA scores", subtitle = pca_plot_context(fit), color = cf, shape = "Role",
         x = pca_axis_label(fit, pcx, "score"), y = if (nzchar(pcy)) pca_axis_label(fit, pcy, "score") else "",
-        caption = "Study fit; eligible QCs projected. Separate panels have different PCA bases and units.\nClick a point to highlight the same sample in both panels.") + pca_scatter_theme() + pca_scatter_scales(nzchar(pcy))
+        caption = "Eligible QCs are projected onto the study fit. Each panel has its own PCA basis and units.") + pca_scatter_theme() + pca_scatter_scales(nzchar(pcy))
     return(if (nzchar(pcy)) p + ggplot2::coord_equal() else p)
   }
   if (type %in% c("density", "rle", "distribution", "feature")) {
@@ -224,7 +225,7 @@ comparison_plot <- function(comparison, method, type = "density", fit = NULL, co
       ggplot2::geom_line(data = mean_curve, ggplot2::aes(x, Density), inherit.aes = FALSE, color = "black", linewidth = 1) +
       ggplot2::geom_line(data = curves[curves$Highlight, , drop = FALSE], color = "#d95f02", linewidth = 1.2) +
       ggplot2::labs(title = "Sample density curves", subtitle = sub, x = "log2 intensity", color = color,
-        caption = "Shared bandwidth/grid; black = equally weighted mean sample density. Overlap is not validation.\nImputation can create low-intensity peaks; toggle observed-only values to inspect this.") + comparison_theme() +
+        caption = "All curves share a grid and bandwidth. Black shows the equally weighted mean sample density.\nOverlap alone cannot validate normalization. Imputation can create low-intensity peaks.") + comparison_theme() +
       comparison_color_scale(color, color_mode))
   }
   if (type %in% c("rle", "distribution")) {
@@ -291,7 +292,8 @@ comparison_plot <- function(comparison, method, type = "density", fit = NULL, co
 scaling_scorecard <- function(comparison, transform = "log2") {
   records <- list(); k <- 0L
   for (m in names(comparison$candidates)) for (s in names(scaling_labels)) {
-    fit <- tryCatch(fit_lipid_pca(candidate_result(comparison, m, transform, s), "tsn", transform, s), error = identity)
+    fit <- tryCatch(fit_lipid_pca(candidate_result(comparison, m, transform, s), "tsn", transform, s,
+      qc_mode = "project"), error = identity)
     k <- k + 1L
     if (inherits(fit, "error")) {
       records[[k]] <- data.frame(Method = m, Scaling = s, Features = NA_integer_, PC1_percent = NA_real_,
