@@ -108,7 +108,7 @@ stitching_ui <- function(id) {
   ui <- shiny::div(class = "metlip-processing metlip-stitching", id = ns("container"), `data-metlip-prefix` = ns(""),
     shiny::div(class = "app-header", shiny::h1("Omics Stitching"),
       shiny::p("This workspace provides the tools needed to optimally stitch two omics data sets"),
-      shiny::span(class = "app-version", "v2.11.1")),
+      shiny::span(class = "app-version", "v2.12.3")),
     shiny::sidebarLayout(
       shiny::sidebarPanel(width = 3,
         shiny::textInput(ns("title"), "Project / report title", "Omics stitching diagnostics"),
@@ -193,12 +193,13 @@ stitching_ui <- function(id) {
             shiny::actionButton(ns("commit"), "5. Commit final result", class = "btn-primary"),
             shiny::uiOutput(ns("committed_status")),
             shiny::div(class = "download-row", shiny::downloadButton(ns("csv"), "Final CSV"),
-              shiny::downloadButton(ns("qmd"), "Quarto document (.qmd)"),
-              shiny::downloadButton(ns("html"), "HTML report"),
+              shiny::downloadButton(ns("qmd"), "Quarto document (.qmd)", class = "stitch-report-download"),
+              shiny::downloadButton(ns("html"), "HTML report", class = "stitch-report-download"),
               shiny::downloadButton(ns("bundle"), "Reproducible report bundle")),
-            shiny::helpText("Downloads use the committed snapshot. The standalone QMD embeds its report snapshot; the bundle also contains numerical tables, models and figures. HTML requires Quarto and its R report dependencies."),
-            shiny::uiOutput(ns("report_setup")),
-            table_output(ns("final_table"))),
+            shiny::div(id = ns("report_busy"), class = "stitch-report-thinking", hidden = NA, role = "status", `aria-live` = "polite",
+              stitch_ion_orbit(), " Preparing Quarto report…"),
+            shiny::helpText("Reports contain selected parameters and PCA figures. The bundle contains separate numerical exports. HTML is prepared once per committed result."),
+            shiny::uiOutput(ns("report_setup"))),
           shiny::tabPanel("Methods & help", value = "help",
             shiny::h3("How Omics Stitching works"),
             shiny::p("Stitching aligns the same submitted samples across two MS methods, applies a sample-specific multiplier, and combines their feature measurements. PCA then summarizes the combined sample patterns and helps assess candidate handles. The formulas below describe this tab's calculations."),
@@ -253,7 +254,7 @@ stitching_ui <- function(id) {
               shiny::p("Candidate PCA retains both measurements of shared compounds so their loadings can be compared. The final export follows your overlap policy: prefer one method, keep both, or choose per compound. Keeping both gives that compound two feature columns in PCA and can increase its influence."),
               shiny::p("After overlap resolution the app fits final PCA again, so its axes and component percentages can differ from candidate diagnostics. No averaging of overlapping measurements is performed. The committed snapshot records the chosen factors, features, settings and decisions. Review handle imputation, sample exclusions, factor sizes and PCA sensitivity before interpreting the stitched matrix.")))))))
   htmltools::attachDependencies(ui, list(metlip_processing_module_dependency(),
-    htmltools::htmlDependency("metlip-stitching", "0.7.0",
+    htmltools::htmlDependency("metlip-stitching", "0.8.2",
       src = c(file = metlip_stitching_resource("www")), stylesheet = "stitching.css", script = "stitching.js")))
 }
 
@@ -773,14 +774,14 @@ stitching_server <- function(id) {
       if (is.null(final_pca$error)) plots <- c(plots, stitch_pca_plots(final_pca, state$ready$resolved_metadata,
         input$color %||% "", input$shape %||% "", final_axes, input$palette %||% "Dark 2"))
       # Copy ordinary values only. No reactive closures or uploaded-file paths enter exports.
-      r <- list(title = input$title, author = input$author, committed_at = format(Sys.time(), tz = "UTC", usetz = TRUE),
+      r <- list(title = input$title, author = input$author, committed_at = stitch_report_timestamp(),
         route = a$route, reference = state$prepared[[1]]$method, second = state$prepared[[2]]$method,
         handle = selected_handle(), optimal = a$optimal %||% character(), classes = a$classes %||% character(),
         selection_mode = if (a$route == "handle") input$selection_mode else "Not applicable",
         ranking = a$ranking %||% data.frame(), evidence = a$evidence %||% data.frame(),
         transform = a$transform, scaling = a$scaling, overlap = input$overlap, overrides = overrides,
         rationale = input$rationale, color = input$color, shape = input$shape, palette = input$palette %||% "Dark 2", axes = final_axes,
-        final = final, final_pca = final_pca, diagnostic_pca = selected_pca(), plots = plots,
+        final = final, final_pca = final_pca, diagnostic_pca = selected_pca(), pca_views = pca_candidates(), plots = plots,
         metadata = state$ready$resolved_metadata, metadata_audit = state$ready$metadata_audit,
         acquisitions = do.call(rbind, lapply(state$ready$reviews, `[[`, "samples")),
         unmatched = data.frame(Dataset = c(rep("A", length(state$ready$only_a)), rep("B", length(state$ready$only_b))),
@@ -800,22 +801,30 @@ stitching_server <- function(id) {
     committed <- shiny::reactive({
       shiny::validate(shiny::need(!is.null(state$committed), "Commit the final result before downloading.")); state$committed
     })
-    output$final_table <- DT::renderDT({ table(stitch_wide_table(committed()$final)) })
     output$report_setup <- shiny::renderUI({
       setup <- report_requirements()
       shiny::div(class = if (setup$ready) "notice" else "notice warn", setup$message)
     })
     output$csv <- shiny::downloadHandler(filename = function() "stitched_data.csv", content = function(file)
       utils::write.csv(stitch_wide_table(committed()$final), file, row.names = FALSE))
-    output$qmd <- shiny::downloadHandler(filename = function() "stitching_report.qmd", content = function(file)
-      stitch_write_qmd(committed(), file))
-    output$html <- shiny::downloadHandler(filename = function() "stitching_report.html", content = function(file) {
+    report_snapshot <- shiny::reactive(stitch_report_snapshot(committed()))
+    report_download <- function(code) {
+      on.exit(session$sendCustomMessage("metlip-stitching-report-ready", list(id = ns("report_busy"))), add = TRUE)
+      force(code)
+    }
+    html_report <- shiny::reactive({
       r <- committed(); folder <- tempfile("stitch-report-"); dir.create(folder)
       on.exit(unlink(folder, recursive = TRUE), add = TRUE)
-      stitch_write_report_bundle(r, folder)
+      snapshot <- report_snapshot()
+      stitch_write_qmd(r, file.path(folder, "report.qmd"), snapshot)
+      saveRDS(snapshot, file.path(folder, "report_data.rds"))
       rendered <- render_report(folder, "stitching_report.html")
-      if (!file.copy(rendered, file, overwrite = TRUE)) stop("Could not copy the HTML report.")
+      readBin(rendered, "raw", n = file.info(rendered)$size)
     })
+    output$qmd <- shiny::downloadHandler(filename = function() "stitching_report.qmd", content = function(file)
+      report_download(stitch_write_qmd(committed(), file, report_snapshot())))
+    output$html <- shiny::downloadHandler(filename = function() "stitching_report.html", content = function(file)
+      report_download(writeBin(html_report(), file)))
     output$bundle <- shiny::downloadHandler(filename = function() "stitching_report_bundle.zip", content = function(file) {
       r <- committed(); folder <- tempfile("stitch-bundle-"); dir.create(folder)
       on.exit(unlink(folder, recursive = TRUE), add = TRUE)

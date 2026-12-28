@@ -28,6 +28,10 @@
     });
   }
   document.addEventListener("click", function (event) {
+    var download = event.target.closest && event.target.closest(".stitch-report-download");
+    var reportRoot = download && download.closest(".metlip-stitching");
+    var thinking = reportRoot && reportRoot.querySelector(".stitch-report-thinking");
+    if (thinking) thinking.hidden = false;
     var input = fileInput(event.target);
     var root = input && input.closest(".metlip-stitching");
     if (root) {
@@ -58,6 +62,10 @@
   });
   window.addEventListener("focus", restoreBrowse);
   jQuery(document).on("shiny:idle.metlipStitching", restoreBrowse);
+  Shiny.addCustomMessageHandler("metlip-stitching-report-ready", function (message) {
+    var thinking = document.getElementById(message.id);
+    if (thinking) thinking.hidden = true;
+  });
   Shiny.addCustomMessageHandler("metlip-stitching-scroll", function (message) {
     var root = document.getElementById(message.container);
     if (!root) return;

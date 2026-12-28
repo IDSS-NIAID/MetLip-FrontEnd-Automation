@@ -157,15 +157,19 @@ stitch_candidate_pca_ui <- function(id, kind) {
       shiny::column(6, shiny::h4("Loadings"), shiny::plotOutput(ns("loadings_2d")))), shiny::plotOutput(ns("scree")))
 }
 
+stitch_ion_orbit <- function() {
+  shiny::span(class = "stitch-ion-orbit", `aria-hidden` = "true",
+    htmltools::tags$svg(width = "120", height = "60", viewBox = "0 0 120 60",
+      htmltools::tags$path(d = "M60 30 C40 0 5 0 5 30 C5 60 40 60 60 30 C80 0 115 0 115 30 C115 60 80 60 60 30")),
+    shiny::span(class = "stitch-ion-particle", "+"))
+}
+
 stitch_pairs_output <- function(id, size, label) {
   shiny::div(class = "stitch-pairs-scroll",
     shiny::div(class = "stitch-pairs-loading", style = paste0("width:", size, "px"),
       shiny::plotOutput(id, width = paste0(size, "px"), height = paste0(size, "px")),
       shiny::div(class = "stitch-ion-loader", role = "status",
-        shiny::span(class = "stitch-ion-orbit", `aria-hidden` = "true",
-          htmltools::tags$svg(width = "120", height = "60", viewBox = "0 0 120 60",
-            htmltools::tags$path(d = "M60 30 C40 0 5 0 5 30 C5 60 40 60 60 30 C80 0 115 0 115 30 C115 60 80 60 60 30")),
-          shiny::span(class = "stitch-ion-particle", "+")),
+        stitch_ion_orbit(),
         shiny::span(paste0("Loading ", label, " pairs…")))))
 }
 

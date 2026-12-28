@@ -1,12 +1,12 @@
-# Merge and Connect deployment: 2.11.1
+# Merge and Connect deployment: 2.12.3
 
-The package and deployment environment target **2.11.1**, including all four
+The package and deployment environment target **2.12.3**, including all four
 Shiny tabs. MetLip Processing keeps its independent v2.6.0 component label.
 This document describes release preparation; no merge or deployment is implied.
 
 `renv.lock` and `DEPENDENCIES.csv` are historical 2.6.0 records from an earlier
 local candidate. That lock references a local archive that is not shipped here
-and records R 4.6.1. Do not restore it as the 2.11.1 release environment or change
+and records R 4.6.1. Do not restore it as the 2.12.3 release environment or change
 its version fields to imply validation. Regenerate both files from the exact
 installation validated for this release. The old `integration/phase*` workspace
 and its evidence are not present in this checkout.
@@ -17,6 +17,51 @@ helper and report templates. `app.R` sets the 100 MiB upload limit and calls
 builds. Its helper scripts validate dependency versions and GitHub provenance.
 
 ## Local validation status (2026-12-23)
+
+Version 2.12.3 uses the HTML title Omics Stitching Report. Commit/report
+timestamps use fixed MST (UTC-07:00) year-round, including conversion of
+legacy UTC commit strings. Selected preprocessing parameters appear side by
+side by method, followed by labeled Stitching/PCA settings. Measurement and
+audit data tables remain excluded. Processing is unchanged.
+All 532 Stitching checks passed with no failures, test warnings or skips.
+Tests cover fixed-MST conversion in both winter and summer and legacy UTC
+conversion. Quarto rendered the actual example with the requested title,
+MST timestamp and exactly two parameter-summary tables, retaining all 22
+static figures and eight Plotly widgets without measurement/audit tables.
+
+Version 2.12.2 removes the empty results preview entirely. QMD/HTML reports
+include the same agreement box/point plot and handle-ranking plot as the
+dashboard, without displaying data tables. Reference-total reports explain
+that handle diagnostics do not apply. Processing is unchanged.
+All 527 Stitching checks passed with no failures, test warnings or skips.
+Diagnostic rendering prefers optional ragg, with Cairo PNG fallback, to avoid missing axis
+labels in the local Windows graphics device. The actual example HTML was
+rendered with 22 embedded static figures (including both diagnostics), eight
+Plotly widgets and no data tables; the diagnostic figures were visually
+checked. The compact example QMD remained about 77 KB.
+
+Version 2.12.1 replaces the report-preparation emoji with the shared
+infinity-path ion animation used for PCA pairs loading. Existing download
+visibility handling and reduced-motion preferences are retained.
+All 185 PCA-view and workflow checks passed with no failures, test warnings
+or skips.
+
+Version 2.12.0 removes report data tables, trims methods to selected parameters
+and displays the final handle prominently. PCA pairs, interactive 3D and 2D
+views use nested tabs for the final result and top three assessed handles.
+Compressed plotting snapshots replace embedded numerical tables and PNGs;
+HTML skips archive generation and is cached per committed result. A thinking
+indicator covers QMD/HTML preparation. Dashboard results show column headers
+only, and final CSV omits Feature_ID/Dataset. Separate audit tables and replay
+assets remain in the reproducible bundle. Processing is unchanged.
+All 527 Stitching checks passed with no failures, test warnings or skips.
+Fifteen browser-script behavior checks passed, including the preparation icon.
+The actual example QMD was about 72 KB and wrote in 0.02 seconds in the local
+benchmark (not an end-to-end download timing). Quarto 1.6.37 rendered a
+self-contained HTML report with eight Plotly widgets, twenty embedded static
+figures, fifteen tabsets and no data tables. XML inspection verified the
+selected handle and exact parameter values. Live browser interaction could
+not be checked because the browser access host was unavailable.
 
 Version 2.11.1 limits the palette selector to PCA scores. All loadings keep
 dodgerblue for the reference set and goldenrod for the second set in pairs
@@ -157,7 +202,7 @@ all six affected Processing files match their original committed contents.
 Previous package-check results therefore do not describe the final release tree.
 Re-run release validation before deployment. Processing retains its existing
 v2.6.0 result provenance; two existing assertions expecting the package version
-will report a mismatch with package version 2.11.1. The non-ASCII source warning
+will report a mismatch with package version 2.12.3. The non-ASCII source warning
 may also recur. No Processing behavior or tests were changed to suppress these
 findings. The Stitching `tail()` namespace correction is retained.
 
@@ -199,7 +244,7 @@ remotes::install_deps(dependencies = TRUE, upgrade = "never")
 devtools::test()
 rcmdcheck::rcmdcheck(args = "--as-cran", error_on = "warning")
 devtools::install(dependencies = FALSE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.11.1")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.12.3")
 options(shiny.maxRequestSize = 100 * 1024^2)
 MetLipAutomation::load_MetLip_FrontEnd()
 ```
@@ -238,7 +283,7 @@ install.packages(c("renv", "remotes", "rsconnect", "quarto", "knitr",
 remotes::install_github(
   paste0("IDSS-NIAID/MetLip-FrontEnd-Automation@", sha),
   lib = release_lib, dependencies = TRUE, upgrade = "never")
-stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.11.1")
+stopifnot(as.character(packageVersion("MetLipAutomation")) == "2.12.3")
 stopifnot(identical(packageDescription("MetLipAutomation")$RemoteSha, sha))
 ```
 
@@ -296,7 +341,7 @@ restore the previous production bundle and investigate before promotion.
 
 ## Acceptance checklist
 
-- Confirm all four tabs load from the installed 2.11.1 package, including the
+- Confirm all four tabs load from the installed 2.12.3 package, including the
   Stitching version badge and installed CSS/report resources.
 - TAS and Sequence: confirm sample retrieval and confirmation in the designated
   test workflow, upload an acquired-samples workbook, assign matrices and export

@@ -24,11 +24,13 @@
 .metlip-stitching .stitch-example-section [data-display-if]>.btn {margin-top:8px;}
 .metlip-stitching .stitch-example-section .btn {white-space:normal;}
 .metlip-stitching .stitch-pairs-scroll {overflow-x:auto;margin-bottom:24px;}
+.metlip-stitching .stitch-report-thinking {display:flex;align-items:center;gap:10px;padding:12px 0;color:#176d80;}
+.metlip-stitching .stitch-report-thinking[hidden] {display:none;}
 .metlip-stitching .stitch-pairs-loading {position:relative;}
 .metlip-stitching .stitch-ion-loader {display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;gap:18px;background:#fffffff2;color:#176d80;font-weight:600;}
 .metlip-stitching .shiny-plot-output:empty + .stitch-ion-loader,
 .metlip-stitching .shiny-plot-output.recalculating + .stitch-ion-loader {display:flex;}
-.metlip-stitching .stitch-ion-orbit {display:block;position:relative;width:120px;height:60px;}
+.metlip-stitching .stitch-ion-orbit {display:block;position:relative;width:120px;height:60px;flex-shrink:0;}
 .metlip-stitching .stitch-ion-orbit path {fill:none;stroke:#84bec8;stroke-width:2;}
 .metlip-stitching .stitch-ion-particle {position:absolute;left:0;top:0;width:12px;height:12px;border-radius:50%;background:#147f9b;color:#fff;font:11px/12px sans-serif;text-align:center;box-shadow:0 0 10px #37badc;offset-path:path("M60 30 C40 0 5 0 5 30 C5 60 40 60 60 30 C80 0 115 0 115 30 C115 60 80 60 60 30");offset-rotate:0deg;animation:stitch-ion-orbit 2.4s linear infinite;}
 .metlip-stitching button:disabled {opacity:.5;cursor:not-allowed;}

@@ -1,6 +1,7 @@
 # Export functions consume only a committed, ordinary R snapshot.
 stitch_wide_table <- function(data) {
-  out <- data.frame(data$features, data$x, check.names = FALSE, row.names = NULL)
+  features <- data$features[, setdiff(names(data$features), c("Feature_ID", "Dataset")), drop = FALSE]
+  out <- data.frame(features, data$x, check.names = FALSE, row.names = NULL)
   out
 }
 
@@ -32,32 +33,75 @@ stitch_export_tables <- function(r) {
   tables
 }
 
+stitch_report_view <- function(pca, r, label) {
+  if (!is.null(pca$error)) return(list(label = label, error = pca$error))
+  pcs <- stitch_visual_pcs(pca)
+  scores <- stitch_pca_scores(pca, r$metadata, r$color %||% "", r$shape %||% "")
+  colors <- if (is.numeric(scores$Color)) stitch_palette_colors(r$palette %||% "Dark 2", as.character(seq_len(8))) else
+    stitch_palette_colors(r$palette %||% "Dark 2", sort(unique(as.character(scores$Color[!is.na(scores$Color)]))))
+  list(label = label, pcs = pcs, variance = stats::setNames(pca$variance[match(pcs, colnames(pca$model$x))], pcs),
+    scores = scores[, c("MLS", pcs, "Color", "Shape"), drop = FALSE],
+    loadings = data.frame(pca$features[, c("Compound", "Method"), drop = FALSE], pca$model$rotation[, pcs, drop = FALSE], check.names = FALSE),
+    scores_colors = colors, loadings_colors = stitch_loading_palette(pca),
+    color = r$color %||% "", shape = r$shape %||% "",
+    axes = stitch_pca_axes(pca, r$axes))
+}
+
+stitch_report_timestamp <- function(time = Sys.time()) {
+  if (is.character(time)) {
+    if (grepl(" MST", time, fixed = TRUE)) return(time)
+    parsed <- as.POSIXct(time, format = "%Y-%m-%d %H:%M:%S", tz = "UTC")
+    if (is.na(parsed)) return(time)
+    time <- parsed
+  }
+  paste(format(time, tz = "Etc/GMT+7", format = "%Y-%m-%d %H:%M:%S"), "MST (UTC-07:00)")
+}
+
+stitch_report_methods <- function(r) {
+  number <- function(x) format(x, scientific = FALSE, trim = TRUE, big.mark = ",")
+  settings <- data.frame(Parameter = c("Input", "Annotation filtering", "Intensity cutoff", "Minimum detection",
+    "Imputation", "Within-method normalization"), check.names = FALSE)
+  for (i in seq_along(r$preprocessing)) {
+    z <- r$preprocessing[[i]]; s <- z$settings
+    values <- c(if (isTRUE(s$prepared)) "Prepared" else "Raw",
+      if (isTRUE(s$annotation)) "Exact Y; suffix cleanup; strongest approved signal" else "Off",
+      if (isTRUE(s$intensity)) paste0(number(s$threshold), " (inclusive)") else "Off",
+      if (isTRUE(s$missing_filter)) paste0(number(100 * s$presence), "%") else "Off",
+      if (isTRUE(s$impute)) paste0(number(100 * s$fraction), "% of feature minimum") else "Off",
+      if (s$normalization == "tsn") "Total-sum normalization (TSN)" else "None")
+    if (isTRUE(s$prepared)) values[2:5] <- "Bypassed (prepared input)"
+    settings[[paste0(z$method, if (i == 1L) " (reference)" else " (second set)")]] <- values
+  }
+  overlap <- c(A = "Prefer reference", B = "Prefer second set", both = "Keep both", custom = "Per-metabolite choices")
+  analysis <- data.frame(Parameter = c("Stitching route", "Selected handle", "Reference set", "Second set", "Overlapping metabolites",
+      "PCA transformation", "PCA scaling", "Scores colored by", "Scores palette", "Scores shaped by", "Minimum PC contribution"),
+    Value = c(if (r$route == "handle") "Handle ratio" else "Reference-total scaling",
+      if (nzchar(r$handle)) r$handle else "Not applicable", r$reference, r$second, overlap[[r$overlap]],
+      r$transform, r$scaling, if (nzchar(r$color %||% "")) r$color else "None",
+      r$palette %||% "Dark 2", if (nzchar(r$shape %||% "")) r$shape else "None", "5%"))
+  if (r$route == "handle") analysis <- rbind(analysis, data.frame(Parameter = "Handle scope",
+    Value = if (length(r$classes)) paste(r$classes, collapse = ", ") else "All shared metabolites"))
+  list(overview = paste(ncol(r$final$x), "study samples aligned by submitted sample ID; blanks, QCs and unpaired samples excluded."),
+    cleanup = "Raw inputs: negative values become zero; d7_SPLASH standards and all-missing features are removed. Prepared inputs bypass cleanup.",
+    preprocessing = settings, analysis = analysis)
+}
+
 stitch_report_snapshot <- function(r) {
-  figures <- lapply(r$plots, function(p) {
-    path <- tempfile(fileext = ".png"); on.exit(unlink(path), add = TRUE)
-    ggplot2::ggsave(path, p, width = 9, height = 6, dpi = 130, bg = "white", limitsize = TRUE)
-    jsonlite::base64_enc(readBin(path, "raw", n = file.info(path)$size))
-  })
-  summary <- list(Project = r$title, Author = r$author, Committed = r$committed_at,
-    Route = r$route, Reference_method = r$reference, Second_method = r$second,
-    Selected_handle = if (nzchar(r$handle)) r$handle else "Not applicable",
-    Handle_selection = r$selection_mode %||% "Not recorded",
-    Optimal_handles = paste(r$optimal, collapse = "; "),
-    Handle_scope = if (length(r$classes)) paste(r$classes, collapse = "; ") else "All classes",
-    PCA_transform = r$transform, PCA_scaling = r$scaling,
-    PCA_color = if (nzchar(r$color %||% "")) r$color else "None (one color)",
-    PCA_shape = if (nzchar(r$shape %||% "")) r$shape else "None",
-    PCA_scores_palette = r$palette %||% "Legacy defaults",
-    PCA_loadings_colors = "Reference: dodgerblue; second set: goldenrod",
-    PCA_axes = paste(r$axes, collapse = ", "),
-    Overlap_policy = r$overlap, Notes = r$rationale,
-    Final_PCA = if (is.null(r$final_pca$error)) "Available" else r$final_pca$error)
-  list(summary = report_setting_values(summary), tables = stitch_export_tables(r), figures = figures)
+  views <- list(stitch_report_view(r$final_pca, r, "Final selected result"))
+  for (candidate in r$pca_views %||% list()) {
+    views[[length(views) + 1L]] <- stitch_report_view(candidate$pca, r, paste0("Rank ", candidate$rank, ": ", candidate$handle))
+  }
+  list(header = list(Project = r$title, Author = r$author, Committed = stitch_report_timestamp(r$committed_at),
+      Selected_handle = if (nzchar(r$handle)) r$handle else "Reference-total scaling",
+      Features = nrow(r$final$x), Samples = ncol(r$final$x)),
+    methods = stitch_report_methods(r), views = views,
+    diagnostics = list(route = r$route, ranking = r$ranking, evidence = r$evidence,
+      optimal = r$optimal %||% character(), selected = r$handle))
 }
 
 stitch_write_qmd <- function(r, file, snapshot = NULL) {
   if (is.null(snapshot)) snapshot <- stitch_report_snapshot(r)
-  payload <- jsonlite::base64_enc(serialize(snapshot, NULL, version = 3))
+  payload <- jsonlite::base64_enc(memCompress(serialize(snapshot, NULL, version = 3), "gzip"))
   payload <- gsub("[\r\n]", "", payload)
   starts <- seq.int(1L, nchar(payload), by = 1000L)
   chunks <- substring(payload, starts, pmin(starts + 999L, nchar(payload)))
@@ -65,8 +109,11 @@ stitch_write_qmd <- function(r, file, snapshot = NULL) {
   lines <- readLines(template, warn = FALSE)
   marker <- which(lines == "# EMBEDDED_STITCHING_SNAPSHOT")
   if (length(marker) != 1L) stop("Invalid stitching report template.")
-  setup <- c("payload <- paste0(c(", paste0('  "', chunks, '"', ifelse(seq_along(chunks) < length(chunks), ",", "")),
-    "), collapse = \"\")", "snapshot <- unserialize(jsonlite::base64_dec(payload))", "rm(payload)")
+  setup <- c(readLines(metlip_stitching_resource("reports", "stitching_visuals.R"), warn = FALSE),
+    "stitch_agreement_points <-", deparse(stitch_agreement_points),
+    "stitch_diagnostic_plots <-", deparse(stitch_diagnostic_plots),
+    "payload <- paste0(c(", paste0('  "', chunks, '"', ifelse(seq_along(chunks) < length(chunks), ",", "")),
+    "), collapse = \"\")", "snapshot <- unserialize(memDecompress(jsonlite::base64_dec(payload), 'gzip'))", "rm(payload)")
   lines <- append(lines[-marker], setup, after = marker - 1L)
   writeLines(lines, file, useBytes = TRUE)
   invisible(file)
@@ -103,8 +150,8 @@ stitch_write_report_bundle <- function(r, directory) {
     'message("Stitching reproduced from the committed prepared matrices.")'
   ), file.path(directory, "replay.R"))
   writeLines(c("Omics stitching report bundle", "",
-    "report.qmd is standalone: its report tables and figures are embedded.",
-    "Render with: quarto render report.qmd (requires jsonlite, htmltools, knitr, rmarkdown).",
+    "report.qmd is standalone: compact PCA plotting data, selected parameters and plotting helpers are embedded; measurement and audit tables are not displayed.",
+    "Render with: quarto render report.qmd (requires jsonlite, htmltools, knitr, rmarkdown, ggplot2, GGally, plotly and rlang).",
     "committed_result.rds retains prepared matrices, masks, settings, factors, PCA and decisions.",
     "tables/ contains full numerical exports. figures/ contains PDF figures.",
     "Run Rscript replay.R from this folder to reproduce stitching from the prepared matrices.",
