@@ -1,0 +1,115 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Droplet loading indicator</title><style>.metlip-stitching .stitch-review-scroll {overflow-x:auto;margin-bottom:20px;}
+.metlip-stitching .stitch-review-scroll td {vertical-align:middle;min-width:100px;}
+.metlip-stitching .stitch-review-scroll .shiny-input-container {margin-bottom:0;min-width:145px;}
+.metlip-stitching .stitch-review-scroll thead {position:static;background:white;}
+.metlip-stitching .stitch-stage-card {background:#edf6f8;border:1px solid #b9dce1;border-left:5px solid #176d80;border-radius:8px;padding:18px 22px;margin-bottom:20px;}
+.metlip-stitching .stitch-stage-card h3 {margin:6px 0 10px;font-size:22px;color:#176d80;}
+.metlip-stitching .stitch-stage-card p {margin:0;}
+.metlip-stitching .stitch-stage-card:focus-visible {outline:2px solid #176d80;outline-offset:3px;}
+.metlip-stitching .stitch-step-label {font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#526e79;}
+.metlip-stitching .stitch-completion-card {display:flex;align-items:center;gap:14px;border:1px solid #b8d8ca;background:#f0f8f3;border-radius:8px;padding:18px 22px;margin-bottom:20px;color:#245b43;}
+.metlip-stitching .stitch-completion-card>i {font-size:28px;}
+.metlip-stitching .stitch-completion-card h4 {margin:0 0 6px;}
+.metlip-stitching .stitch-completion-card p {margin:0;}
+.metlip-stitching .stitch-steps {list-style:none;padding:0;margin:0 0 20px;}
+.metlip-stitching .stitch-step {display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #dce5ec;border-radius:6px;margin-bottom:8px;}
+.metlip-stitching .stitch-step-marker {display:flex;align-items:center;justify-content:center;flex:0 0 28px;height:28px;color:#526e79;font-size:18px;}
+.metlip-stitching .stitch-empty-box {display:block;width:18px;height:18px;border:2px solid currentColor;border-radius:3px;}
+.metlip-stitching .stitch-step small {display:block;color:#526e79;}
+.metlip-stitching .stitch-step.current {border:2px solid #176d80;background:#edf6f8;}
+.metlip-stitching .stitch-step.current .stitch-step-marker {color:#176d80;}
+.metlip-stitching .stitch-step.complete {background:#f0f8f3;border-color:#b8d8ca;}
+.metlip-stitching .stitch-step.complete .stitch-step-marker {color:#245b43;}
+.metlip-stitching .stitch-example-section {border-top:1px solid #dce5ec;border-bottom:1px solid #dce5ec;padding:4px 0 16px;margin:16px 0 20px;}
+.metlip-stitching .stitch-example-section [data-display-if]>.btn {margin-top:8px;}
+.metlip-stitching .stitch-example-section .btn {white-space:normal;}
+.metlip-stitching .stitch-pairs-scroll {overflow-x:auto;margin-bottom:24px;}
+.metlip-stitching .stitch-report-thinking {display:flex;align-items:center;gap:10px;padding:12px 0;color:#176d80;}
+.metlip-stitching .stitch-report-thinking[hidden] {display:none;}
+.metlip-stitching .stitch-pairs-loading {position:relative;}
+.metlip-stitching .stitch-ion-loader {display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;gap:18px;background:#fffffff2;color:#176d80;font-weight:600;}
+.metlip-stitching .shiny-plot-output:empty + .stitch-ion-loader,
+.metlip-stitching .shiny-plot-output.recalculating + .stitch-ion-loader {display:flex;}
+.metlip-stitching .stitch-ion-orbit {display:block;position:relative;width:120px;height:60px;flex-shrink:0;}
+.metlip-stitching .stitch-orbit-guide {opacity:0;}
+.metlip-stitching .stitch-orbit-guide path {fill:none;stroke:#84bec8;stroke-width:2;}
+.metlip-stitching .stitch-ion-particle,.metlip-stitching .stitch-ion-trace {position:absolute;left:0;top:0;offset-path:path("M60 30 C40 0 5 0 5 30 C5 60 40 60 60 30 C80 0 115 0 115 30 C115 60 80 60 60 30");offset-anchor:50% 50%;offset-rotate:auto;animation:stitch-ion-orbit 2.4s linear infinite;}
+.metlip-stitching .stitch-ion-particle {width:18px;height:14px;z-index:1;filter:drop-shadow(0 0 3px #37badc66);}
+.metlip-stitching .stitch-fluid-droplet {display:block;overflow:visible;}
+.metlip-stitching .stitch-drop-body {fill:#147f9b;}
+.metlip-stitching .stitch-drop-shine {fill:#b5f4f2;opacity:.8;}
+.metlip-stitching .stitch-ion-trace {width:calc(7px - var(--stitch-trace-step) * .3px);height:calc(7px - var(--stitch-trace-step) * .3px);border-radius:50%;background:#20a6ba;opacity:calc(.45 - var(--stitch-trace-step) * .022);animation-delay:calc(-2.4s + var(--stitch-trace-step) * .018s);}
+.metlip-stitching button:disabled {opacity:.5;cursor:not-allowed;}
+@keyframes stitch-ion-orbit {from {offset-distance:0%;} to {offset-distance:100%;}}
+@media (prefers-reduced-motion:reduce) {.metlip-stitching .stitch-ion-particle {animation:none;}.metlip-stitching .stitch-ion-trace {display:none;}.metlip-stitching .stitch-orbit-guide {opacity:.7;}}
+.metlip-stitching .stitch-agreement-plot {position:relative;}
+.metlip-stitching .stitch-agreement-tooltip {position:absolute;z-index:10;pointer-events:none;width:300px;max-width:90%;padding:12px 14px;background:#fff;border:1px solid #b9dce1;border-radius:8px;box-shadow:0 4px 14px #173e4d26;color:#203c48;}
+.metlip-stitching .stitch-agreement-tooltip strong {display:block;margin-bottom:6px;overflow-wrap:anywhere;}
+.metlip-stitching .stitch-agreement-tooltip small {display:block;margin-top:6px;}
+.metlip-stitching .stitch-optimal {border:1px solid #cfe6ea;border-left:5px solid #176d80;background:#edf6f8;border-radius:8px;padding:16px 20px;margin-bottom:20px;}
+.metlip-stitching .stitch-optimal h3 {font-size:20px;margin:0 0 12px;color:#176d80;}
+.metlip-stitching .well details {border-top:1px solid #dce5ec;padding-top:14px;}
+.metlip-stitching .well details[open]>summary {margin-bottom:14px;}
+.metlip-stitching .radio-inline {margin-left:0;margin-right:12px;}
+.metlip-stitching .stitch-route-switch .radio-inline {display:block;border:1px solid #c7d5df;border-radius:6px;padding:10px 12px 10px 32px;margin:6px 0;background:#fff;cursor:pointer;}
+.metlip-stitching .stitch-route-switch .radio-inline:has(input:checked) {background:#edf6f8;border-color:#176d80;color:#176d80;font-weight:600;}
+.metlip-stitching .stitch-equation {
+  margin:20px 0 24px;
+  padding:16px 22px 22px;
+  border:1px solid #dce8ec;
+  border-left:3px solid #78aeb8;
+  border-radius:10px;
+  background:linear-gradient(120deg,#f4f9fa,#fbfcfd);
+  color:#203c48;
+}
+.metlip-stitching .stitch-equation-label {
+  margin:0 0 16px;
+  color:#526e79;
+  font-size:11px;
+  font-weight:600;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+.metlip-stitching .stitch-equation-scroll {overflow-x:auto;padding:8px 4px;}
+.metlip-stitching .stitch-equation-scroll:focus-visible {outline:2px solid #176d80;outline-offset:4px;border-radius:4px;}
+.metlip-stitching .stitch-equation math {
+  width:max-content;
+  min-width:100%;
+  margin:0;
+  font-family:"Cambria Math","STIX Two Math",math;
+  font-size:1.2em;
+}
+@media (max-width:600px) {
+  .metlip-stitching .stitch-equation {padding:14px 12px 18px;}
+  .metlip-stitching .stitch-equation math {font-size:1.05em;}
+}</style></head><body style="margin:60px;font:16px system-ui;background:#f7fafc;color:#203c48;"><h2>Droplet loading indicator</h2><div class="metlip-stitching"><div style="display:flex;align-items:center;gap:18px;padding:30px;background:white;border-radius:12px;"><span class="stitch-ion-orbit" aria-hidden="true">
+  <svg class="stitch-orbit-guide" width="120" height="60" viewBox="0 0 120 60">
+    <path d="M60 30 C40 0 5 0 5 30 C5 60 40 60 60 30 C80 0 115 0 115 30 C115 60 80 60 60 30"></path>
+  </svg>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:1"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:2"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:3"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:4"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:5"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:6"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:7"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:8"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:9"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:10"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:11"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:12"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:13"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:14"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:15"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:16"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:17"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:18"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:19"></span>
+  <span class="stitch-ion-trace" style="--stitch-trace-step:20"></span>
+  <span class="stitch-ion-particle">
+    <svg class="stitch-fluid-droplet" width="18" height="14" viewBox="0 0 18 14">
+      <path class="stitch-drop-body" d="M1 7 C5 6 6 1 11 1 C15 1 18 4 17 8 C16 12 11 14 7 12 C4 10 3 8 1 7 Z"></path>
+      <path class="stitch-drop-shine" d="M9 3 C12 2 15 4 15 6 C13 4 11 4 9 5 Z"></path>
+    </svg>
+  </span>
+</span><span>Preparing Quarto report...</span></div></div></body></html>

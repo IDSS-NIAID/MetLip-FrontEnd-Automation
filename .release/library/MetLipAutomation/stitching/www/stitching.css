@@ -1,0 +1,41 @@
+.metlip-stitching .stitch-review-scroll {overflow:auto;max-height:32rem;margin-bottom:20px;}
+.metlip-stitching .stitch-review-scroll td {vertical-align:middle;min-width:100px;}
+.metlip-stitching .stitch-review-scroll .shiny-input-container {margin-bottom:0;min-width:145px;}
+.metlip-stitching .stitch-review-scroll thead {position:sticky;top:0;background:white;z-index:1;}
+.metlip-stitching .stitch-optimal {border:1px solid #cfe6ea;border-left:5px solid #176d80;background:#edf6f8;border-radius:8px;padding:16px 20px;margin-bottom:20px;}
+.metlip-stitching .stitch-optimal h3 {font-size:20px;margin:0 0 12px;color:#176d80;}
+.metlip-stitching .well details {border-top:1px solid #dce5ec;padding-top:14px;}
+.metlip-stitching .well details[open]>summary {margin-bottom:14px;}
+.metlip-stitching .radio-inline {margin-left:0;margin-right:12px;}
+.metlip-stitching .stitch-route-switch .radio-inline {display:block;border:1px solid #c7d5df;border-radius:6px;padding:10px 12px 10px 32px;margin:6px 0;background:#fff;cursor:pointer;}
+.metlip-stitching .stitch-route-switch .radio-inline:has(input:checked) {background:#edf6f8;border-color:#176d80;color:#176d80;font-weight:600;}
+.metlip-stitching .stitch-equation {
+  margin:20px 0 24px;
+  padding:16px 22px 22px;
+  border:1px solid #dce8ec;
+  border-left:3px solid #78aeb8;
+  border-radius:10px;
+  background:linear-gradient(120deg,#f4f9fa,#fbfcfd);
+  color:#203c48;
+}
+.metlip-stitching .stitch-equation-label {
+  margin:0 0 16px;
+  color:#526e79;
+  font-size:11px;
+  font-weight:600;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+.metlip-stitching .stitch-equation-scroll {overflow-x:auto;padding:8px 4px;}
+.metlip-stitching .stitch-equation-scroll:focus-visible {outline:2px solid #176d80;outline-offset:4px;border-radius:4px;}
+.metlip-stitching .stitch-equation math {
+  width:max-content;
+  min-width:100%;
+  margin:0;
+  font-family:"Cambria Math","STIX Two Math",math;
+  font-size:1.2em;
+}
+@media (max-width:600px) {
+  .metlip-stitching .stitch-equation {padding:14px 12px 18px;}
+  .metlip-stitching .stitch-equation math {font-size:1.05em;}
+}

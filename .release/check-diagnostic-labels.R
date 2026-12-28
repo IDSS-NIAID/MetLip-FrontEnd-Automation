@@ -1,0 +1,10 @@
+pkgload::load_all(".", quiet = TRUE)
+snapshot <- readRDS(".release/report-2.12.2/report_data.rds")
+p <- stitch_diagnostic_plots(snapshot$diagnostics, snapshot$diagnostics$selected)$ranking
+print(as.character(p$data$Handle))
+print(ggplot2::ggplot_build(p)$layout$panel_params[[1]]$y$get_labels())
+ggplot2::ggsave(".release/report-2.12.2/ranking-check.png", p, width = 9, height = 4, dpi = 160)
+cat('CAIRO', capabilities('cairo'), '\n')
+grDevices::png('.release/report-2.12.2/ranking-cairo.png', width = 1728, height = 768, res = 192, type = 'cairo')
+print(p)
+grDevices::dev.off()

@@ -1,0 +1,82 @@
+/* Match the TAS Accelerator palette and spacing; keep all rules tab-scoped. */
+.sequence-generator {
+  container-type: inline-size;
+  max-width: 1600px;
+  width: 100%;
+  min-width: 0;
+  padding: 24px 30px;
+  background: #f4f7fa;
+  color: #203248;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.sequence-generator .sequence-header {margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #dce5ec;}
+.sequence-generator .sequence-header h1 {font-size: 28px; font-weight: 650; margin: 0 0 8px; letter-spacing: -.5px;}
+.sequence-generator .sequence-header p,
+.sequence-generator .sequence-description {color: #56687c; line-height: 1.5;}
+.sequence-generator .sequence-version {display: inline-block; padding: 3px 8px; border-radius: 4px; background: #e6eef3; color: #56687c; font-size: 12px;}
+.sequence-generator .sequence-workflow {display: flex; flex-wrap: wrap; gap: 8px; list-style: none; counter-reset: sequence-step; padding: 0; margin: 0 0 24px;}
+.sequence-generator .sequence-workflow li {display: flex; align-items: center; gap: 8px; background: #edf6f8; border: 1px solid #d8eaee; border-radius: 6px; padding: 8px 12px; font-size: 13px; color: #176d80;}
+.sequence-generator .sequence-workflow li::before {counter-increment: sequence-step; content: counter(sequence-step); font-weight: 650;}
+.sequence-generator .sequence-panel {min-width: 0; margin-bottom: 20px; padding: 22px; background: #fff; border: 1px solid #dce5ec; border-radius: 10px;}
+.sequence-generator .sequence-panel h2 {font-size: 18px; font-weight: 650; margin: 0 0 10px; line-height: 1.4;}
+.sequence-generator .sequence-panel h3 {font-size: 14px; font-weight: 650; margin: 0 0 12px; line-height: 1.4;}
+.sequence-generator .sequence-description {margin: 0 0 18px;}
+.sequence-generator .sequence-subpanel {margin: 20px 0; padding: 16px; background: #f4f7fa; border-radius: 8px; min-width: 0;}
+.sequence-generator .sequence-note {border-left: 3px solid #176d80; padding: 4px 0 4px 12px; color: #56687c; line-height: 1.5; font-size: 13px;}
+.sequence-generator .sequence-note p:last-child {margin-bottom: 0;}
+.sequence-generator .sequence-input-row {display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;}
+.sequence-generator .sequence-input-row .shiny-input-container {flex: 1 1 260px; max-width: 560px; min-width: 0; margin: 0;}
+.sequence-generator .sequence-grid {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px;}
+.sequence-generator .sequence-grid-four {grid-template-columns: repeat(4, minmax(0, 1fr));}
+.sequence-generator .sequence-grid .shiny-input-container {width: 100%; min-width: 0; margin: 0;}
+.sequence-generator .shiny-input-container {max-width: 100%;}
+.sequence-generator label {font-weight: 600;}
+.sequence-generator .radio label,
+.sequence-generator .checkbox label {font-weight: 400; line-height: 1.5;}
+.sequence-generator .form-control {width: 100%; max-width: 100%; border-color: #c7d5df; border-radius: 6px; box-shadow: none;}
+.sequence-generator .form-control:focus {border-color: #176d80; box-shadow: 0 0 0 2px rgba(23,109,128,.15);}
+.sequence-generator .btn {min-height: 34px; padding: 6px 14px; border-radius: 6px; white-space: normal;}
+.sequence-generator .btn-primary,
+.sequence-generator .btn-info {background: #176d80; border-color: #176d80; color: #fff;}
+.sequence-generator .btn-primary:hover,
+.sequence-generator .btn-primary:focus,
+.sequence-generator .btn-info:hover,
+.sequence-generator .btn-info:focus {background: #125868; border-color: #125868; color: #fff;}
+.sequence-generator .btn:focus-visible,
+.sequence-generator input:focus-visible {outline: 2px solid #176d80; outline-offset: 3px;}
+.sequence-generator .sequence-actions {display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px;}
+.sequence-generator .sequence-actions + h3 {margin-top: 22px;}
+.sequence-generator .status-msg {margin: 16px 0; padding: 12px 16px; border-left: 4px solid #176d80; background: #edf6f8; color: #203248; font-size: 14px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere;}
+.sequence-generator .status-msg.success,
+.sequence-generator .order-saved-msg {border-color: #28644e; background: #e6f3ee; color: #28644e;}
+.sequence-generator .status-msg.error {border-color: #b33b44; background: #fff0f1; color: #b33b44; white-space: pre-wrap;}
+.sequence-generator .selection-active,
+.sequence-generator .selection-idle {color: #56687c; font-size: 14px; line-height: 1.5; margin: 12px 0;}
+.sequence-generator .selection-active {color: #176d80; font-weight: 600;}
+.sequence-generator .sequence-level-order {margin-top: 22px;}
+.sequence-generator .rank-var-label {color: #203248; font-size: 14px; margin: 16px 0 8px;}
+.sequence-generator .rank-list-container {background: #fff; border: 1px solid #dce5ec; border-radius: 8px; padding: 10px;}
+.sequence-generator .rank-list-item {background: #edf6f8; color: #176d80; border: 1px solid #d8eaee; border-radius: 6px; padding: 8px 12px; font-weight: 600; overflow-wrap: anywhere; max-width: 100%;}
+.sequence-generator .order-saved-msg {border-left: 4px solid; padding: 12px 16px; margin-top: 16px; font-weight: 400; overflow-wrap: anywhere;}
+.sequence-generator .sequence-range-table {overflow-x: auto; margin-top: 12px;}
+.sequence-generator .sequence-range-table table {background: #fff; margin-bottom: 0;}
+.sequence-generator .sequence-range-table th {background: #edf6f8; font-weight: 600;}
+.sequence-generator .sequence-range-table .btn-xs {min-height: 30px; padding: 3px 8px;}
+.sequence-generator .sequence-method {margin-bottom: 16px; padding-bottom: 4px; border-bottom: 1px solid #dce5ec;}
+.sequence-generator .sequence-method h4 {font-size: 14px; font-weight: 650; color: #176d80; margin: 0 0 12px; overflow-wrap: anywhere;}
+.sequence-generator .sequence-method:last-child {border-bottom: 0; margin-bottom: 0;}
+.sequence-generator .dataTables_wrapper {font-size: 13px; min-width: 0;}
+.sequence-generator .dataTables_wrapper .form-control {display: inline-block; width: auto;}
+@container (max-width: 850px) {
+  .sequence-generator .sequence-grid-four {grid-template-columns: repeat(2, minmax(0, 1fr));}
+}
+@container (max-width: 600px) {
+  .sequence-generator .sequence-input-row {align-items: stretch; flex-direction: column;}
+  .sequence-generator .sequence-input-row .shiny-input-container {flex: auto; max-width: none; width: 100%;}
+  .sequence-generator .sequence-grid {grid-template-columns: minmax(0, 1fr);}
+  .sequence-generator .sequence-actions {flex-direction: column;}
+}
+@media (max-width: 767px) {
+  .sequence-generator {padding: 16px;}
+  .sequence-generator .sequence-panel {padding: 16px;}
+}

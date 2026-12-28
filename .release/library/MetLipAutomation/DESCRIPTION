@@ -1,0 +1,28 @@
+Package: MetLipAutomation
+Title: MetLip front end automation
+Version: 2.7.0
+Authors@R: c(person('Ian', 'Lacroix', email = 'ian.lacroix@nih.gov',
+                    role = c('cre', 'aut')),
+             person('Randy', 'Johnson', email = 'randall.johnson@nih.gov',
+                    role = 'aut'))
+Description: Tools for automation of MetLip workflows, including sample accessioning,
+    sequence generation, metabolomics and lipidomics processing, and omics stitching.
+License: MIT + file LICENSE
+Depends: R (>= 4.4)
+Remotes: Hood-BIFX/qcdrift@d4cc6399e0ed54748d787290494d0118a0ab9c2c
+Imports: dplyr, DT, fishualize, ggplot2, ggsci (>= 5.2.0), grDevices,
+        grid, gtable, htmltools, httr, jose, jsonlite, lubridate,
+        magrittr, purrr, qcdrift, readxl, rlang, scales (>= 1.4.0),
+        shiny, shinydashboard, shinyjs, sortable, stats, stringr,
+        tidyr, tibble, tools, utils, withr, writexl, zip
+URL: https://github.com/IDSS-NIAID/MetLip-FrontEnd-Automation
+Encoding: UTF-8
+Suggests: knitr, quarto, rmarkdown, testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.2
+NeedsCompilation: no
+Packaged: 2026-12-23 02:46:40 UTC; lacroixis
+Author: Ian Lacroix [cre, aut],
+  Randy Johnson [aut]
+Maintainer: Ian Lacroix <ian.lacroix@nih.gov>
+Built: R 4.6.2; ; 2026-12-23 02:47:01 UTC; windows

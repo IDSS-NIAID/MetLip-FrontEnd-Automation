@@ -1,0 +1,48 @@
+append_project_name     Append a user-entered project name as a new
+                        column
+build_tas_identity_jwt
+                        Build a signed TAS identity JWT
+dashboard_shell         dashboard_shell Build the shared dashboard
+                        frame around the tab module UIs.
+dashboard_ui            dashboard_ui UI elements for the dashboard
+detect_submitted_sample_id_column
+                        Detect the submitted sample ID column
+generate_plate_meta_data
+                        generate_plate_meta_data Function to create the
+                        plate meta data using input from the
+                        collaborator
+generate_sample_meta_data
+                        generate_sample_meta_data Function to create
+                        the sample meta data using input from the
+                        collaborator
+generate_sequence       Generate SciexOS Formatted Sequence
+get_tas_token           Get a cached or fresh TAS API token
+load_MetLip_FrontEnd    load_MetLip_FrontEnd.R Load the MetLip front
+                        end shiny dashboard
+new_tas_client          Create a TAS API client
+process_acquisition_ids
+                        Process sample submission data and generate
+                        acquisition IDs
+process_acquisition_ids_reduced
+                        Process TAS File in preparation for plate meta
+                        data generation
+process_plate_data      Process Plate Data
+sequence_generator_server
+                        sequence_generator_server Server function for
+                        sequence generator tab
+sequence_generator_ui   sequence_generator_ui UI elements for the
+                        sequence generator tab
+tas_accelerator_server
+                        tas_accelerator_server Server function for TAS
+                        Accelerator tab
+tas_accelerator_ui      tas_accelerator_ui UI element for TAS
+                        Accelerator tab
+tas_download_submitted_samples
+                        Download submitted samples from TAS
+tas_upload_acquired_samples
+                        Upload acquired samples to TAS
+tsn_long                Total Sum Normalization (TSN) for Long-Format
+                        -Omics Data
+vectorize_input         vectorize_input Request user input and turn the
+                        resulting character-delimited string in to a
+                        vector

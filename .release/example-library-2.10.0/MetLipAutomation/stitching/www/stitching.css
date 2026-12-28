@@ -1,0 +1,67 @@
+.metlip-stitching .stitch-review-scroll {overflow-x:auto;margin-bottom:20px;}
+.metlip-stitching .stitch-review-scroll td {vertical-align:middle;min-width:100px;}
+.metlip-stitching .stitch-review-scroll .shiny-input-container {margin-bottom:0;min-width:145px;}
+.metlip-stitching .stitch-review-scroll thead {position:static;background:white;}
+.metlip-stitching .stitch-stage-card {background:#edf6f8;border:1px solid #b9dce1;border-left:5px solid #176d80;border-radius:8px;padding:18px 22px;margin-bottom:20px;}
+.metlip-stitching .stitch-stage-card h3 {margin:6px 0 10px;font-size:22px;color:#176d80;}
+.metlip-stitching .stitch-stage-card p {margin:0;}
+.metlip-stitching .stitch-stage-card:focus-visible {outline:2px solid #176d80;outline-offset:3px;}
+.metlip-stitching .stitch-step-label {font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#526e79;}
+.metlip-stitching .stitch-completion-card {display:flex;align-items:center;gap:14px;border:1px solid #b8d8ca;background:#f0f8f3;border-radius:8px;padding:18px 22px;margin-bottom:20px;color:#245b43;}
+.metlip-stitching .stitch-completion-card>i {font-size:28px;}
+.metlip-stitching .stitch-completion-card h4 {margin:0 0 6px;}
+.metlip-stitching .stitch-completion-card p {margin:0;}
+.metlip-stitching .stitch-steps {list-style:none;padding:0;margin:0 0 20px;}
+.metlip-stitching .stitch-step {display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #dce5ec;border-radius:6px;margin-bottom:8px;}
+.metlip-stitching .stitch-step-marker {display:flex;align-items:center;justify-content:center;flex:0 0 28px;height:28px;color:#526e79;font-size:18px;}
+.metlip-stitching .stitch-empty-box {display:block;width:18px;height:18px;border:2px solid currentColor;border-radius:3px;}
+.metlip-stitching .stitch-step small {display:block;color:#526e79;}
+.metlip-stitching .stitch-step.current {border:2px solid #176d80;background:#edf6f8;}
+.metlip-stitching .stitch-step.current .stitch-step-marker {color:#176d80;}
+.metlip-stitching .stitch-step.complete {background:#f0f8f3;border-color:#b8d8ca;}
+.metlip-stitching .stitch-step.complete .stitch-step-marker {color:#245b43;}
+.metlip-stitching .stitch-example-section {border-top:1px solid #dce5ec;border-bottom:1px solid #dce5ec;padding:4px 0 16px;margin:16px 0 20px;}
+.metlip-stitching .stitch-example-section [data-display-if]>.btn {margin-top:8px;}
+.metlip-stitching .stitch-example-section .btn {white-space:normal;}
+.metlip-stitching .stitch-pairs-scroll {overflow-x:auto;margin-bottom:24px;}
+.metlip-stitching .stitch-agreement-plot {position:relative;}
+.metlip-stitching .stitch-agreement-tooltip {position:absolute;z-index:10;pointer-events:none;width:300px;max-width:90%;padding:12px 14px;background:#fff;border:1px solid #b9dce1;border-radius:8px;box-shadow:0 4px 14px #173e4d26;color:#203c48;}
+.metlip-stitching .stitch-agreement-tooltip strong {display:block;margin-bottom:6px;overflow-wrap:anywhere;}
+.metlip-stitching .stitch-agreement-tooltip small {display:block;margin-top:6px;}
+.metlip-stitching .stitch-optimal {border:1px solid #cfe6ea;border-left:5px solid #176d80;background:#edf6f8;border-radius:8px;padding:16px 20px;margin-bottom:20px;}
+.metlip-stitching .stitch-optimal h3 {font-size:20px;margin:0 0 12px;color:#176d80;}
+.metlip-stitching .well details {border-top:1px solid #dce5ec;padding-top:14px;}
+.metlip-stitching .well details[open]>summary {margin-bottom:14px;}
+.metlip-stitching .radio-inline {margin-left:0;margin-right:12px;}
+.metlip-stitching .stitch-route-switch .radio-inline {display:block;border:1px solid #c7d5df;border-radius:6px;padding:10px 12px 10px 32px;margin:6px 0;background:#fff;cursor:pointer;}
+.metlip-stitching .stitch-route-switch .radio-inline:has(input:checked) {background:#edf6f8;border-color:#176d80;color:#176d80;font-weight:600;}
+.metlip-stitching .stitch-equation {
+  margin:20px 0 24px;
+  padding:16px 22px 22px;
+  border:1px solid #dce8ec;
+  border-left:3px solid #78aeb8;
+  border-radius:10px;
+  background:linear-gradient(120deg,#f4f9fa,#fbfcfd);
+  color:#203c48;
+}
+.metlip-stitching .stitch-equation-label {
+  margin:0 0 16px;
+  color:#526e79;
+  font-size:11px;
+  font-weight:600;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+.metlip-stitching .stitch-equation-scroll {overflow-x:auto;padding:8px 4px;}
+.metlip-stitching .stitch-equation-scroll:focus-visible {outline:2px solid #176d80;outline-offset:4px;border-radius:4px;}
+.metlip-stitching .stitch-equation math {
+  width:max-content;
+  min-width:100%;
+  margin:0;
+  font-family:"Cambria Math","STIX Two Math",math;
+  font-size:1.2em;
+}
+@media (max-width:600px) {
+  .metlip-stitching .stitch-equation {padding:14px 12px 18px;}
+  .metlip-stitching .stitch-equation math {font-size:1.05em;}
+}

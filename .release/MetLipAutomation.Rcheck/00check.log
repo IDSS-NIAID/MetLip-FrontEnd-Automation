@@ -1,0 +1,133 @@
+* using log directory 'C:/Users/lacroixis/Desktop/MetLip-FrontEnd-Automation/.release/MetLipAutomation.Rcheck'
+* using R version 4.6.2 (2026-10-29 ucrt)
+* using platform: x86_64-w64-mingw32
+* R was compiled by
+    gcc.exe (GCC) 14.3.0
+    GNU Fortran (GCC) 14.3.0
+* running under: Windows 11 x64 (build 26200)
+* using session charset: UTF-8
+* current time: 2026-12-22 16:05:25 UTC
+* using options '--no-tests --no-manual --no-build-vignettes'
+* checking for file 'MetLipAutomation/DESCRIPTION' ... OK
+* this is package 'MetLipAutomation' version '2.7.0'
+* package encoding: UTF-8
+* checking package namespace information ... OK
+* checking package dependencies ... OK
+* checking if this is a source package ... OK
+* checking if there is a namespace ... OK
+* checking for .dll and .exe files ... OK
+* checking for hidden files and directories ... OK
+* checking for portable file names ... OK
+* checking whether package 'MetLipAutomation' can be installed ... OK
+* checking installed package size ... OK
+* checking package directory ... OK
+* checking DESCRIPTION meta-information ... OK
+* checking top-level files ... OK
+* checking for left-over files ... OK
+* checking index information ... OK
+* checking package subdirectories ... OK
+* checking code files for non-ASCII characters ... OK
+* checking R files for syntax errors ... OK
+* checking whether the package can be loaded ... OK
+* checking whether the package can be loaded with stated dependencies ... OK
+* checking whether the package can be unloaded cleanly ... OK
+* checking whether the namespace can be loaded with stated dependencies ... OK
+* checking whether the namespace can be unloaded cleanly ... OK
+* checking loading without being on the library search path ... OK
+* checking dependencies in R code ... NOTE
+Namespaces in Imports field not imported from:
+  'ggsci' 'qcdrift' 'withr'
+  All declared Imports should be used.
+* checking S3 generic/method consistency ... OK
+* checking replacement functions ... OK
+* checking foreign function calls ... OK
+* checking R code for possible problems ... NOTE
+comparison_plot: no visible binding for global variable '.x'
+comparison_plot: no visible binding for global variable '.y'
+comparison_plot: no visible binding for global variable '.role'
+comparison_plot: no visible binding for global variable '.color'
+comparison_plot: no visible binding for global variable 'Density'
+comparison_plot: no visible binding for global variable 'Sample'
+comparison_plot: no visible binding for global variable 'Group'
+comparison_plot: no visible binding for global variable 'Log2'
+comparison_plot: no visible binding for global variable 'RSD_percent'
+comparison_plot: no visible binding for global variable 'Pool'
+comparison_plot: no visible binding for global variable 'Batch'
+comparison_plot: no visible binding for global variable 'Order'
+comparison_plot: no visible binding for global variable '.Role'
+comparison_plot: no visible binding for global variable 'Truth'
+comparison_plot: no visible binding for global variable 'Recovered'
+intensity_retention_plot: no visible binding for global variable
+  'cutoff'
+intensity_retention_plot: no visible binding for global variable
+  'percent'
+intensity_retention_plot: no visible binding for global variable
+  'label'
+pathway_arrow_layer: no visible binding for global variable
+  'Displayed_x'
+pathway_arrow_layer: no visible binding for global variable
+  'Displayed_y'
+pathway_arrow_layer: no visible binding for global variable
+  '.pathway_color'
+pathway_point_layers: no visible binding for global variable
+  '.pathway_color'
+pathway_point_layers: no visible binding for global variable
+  '.pathway_shape'
+pca_biplot_plot: no visible binding for global variable 'Displayed_x'
+pca_biplot_plot: no visible binding for global variable 'Displayed_y'
+pca_biplot_plot: no visible binding for global variable '.x'
+pca_biplot_plot: no visible binding for global variable '.y'
+pca_biplot_plot: no visible binding for global variable '.label'
+pca_loadings_plot: no visible binding for global variable '.x'
+pca_loadings_plot: no visible binding for global variable '.y'
+pca_loadings_plot: no visible binding for global variable 'Lipid'
+pca_pairs_plot: no visible binding for global variable '.x'
+pca_pairs_plot: no visible binding for global variable '.y'
+pca_pairs_plot: no visible binding for global variable '.label'
+pca_point_layers: no visible binding for global variable '.color'
+pca_point_layers: no visible binding for global variable '.shape'
+pca_scores_plot: no visible binding for global variable '.x'
+pca_scores_plot: no visible binding for global variable '.y'
+pca_scree_plot: no visible binding for global variable 'Component'
+pca_scree_plot: no visible binding for global variable
+  'Variance_percent'
+pca_scree_plot: no visible binding for global variable
+  'Cumulative_percent'
+process_data: no visible binding for global variable 'Lipid'
+process_data: no visible binding for global variable 'Value'
+process_data: no visible binding for global variable 'Present'
+process_data: no visible binding for global variable 'Below_threshold'
+process_data: no visible binding for global variable 'Missing'
+process_data: no visible binding for global variable 'Count'
+process_data: no visible binding for global variable 'Status'
+process_data: no visible binding for global variable 'is_qc'
+process_data: no visible binding for global variable 'pct_missing'
+process_data: no visible binding for global variable 'min_nonzero'
+process_data: no visible binding for global variable 'Value_imputed'
+process_data: no visible binding for global variable 'Value_tsn'
+process_data: no visible binding for global variable 'Stage'
+process_data: no visible binding for global variable 'Log2_value'
+process_data: no visible binding for global variable 'log_val'
+process_data: no visible binding for global variable 'Density'
+process_data: no visible binding for global variable 'Total_before_TSN'
+process_data: no visible binding for global variable 'Target_total'
+Undefined global functions or variables:
+  .color .label .pathway_color .pathway_shape .role .Role .shape .x .y
+  Batch Below_threshold Component Count Cumulative_percent cutoff
+  Density Displayed_x Displayed_y Group is_qc label Lipid log_val Log2
+  Log2_value min_nonzero Missing Order pct_missing percent Pool Present
+  Recovered RSD_percent Sample Stage Status Target_total
+  Total_before_TSN Truth Value Value_imputed Value_tsn Variance_percent
+* checking Rd files ... OK
+* checking Rd metadata ... OK
+* checking Rd cross-references ... OK
+* checking for missing documentation entries ... OK
+* checking for code/documentation mismatches ... OK
+* checking Rd \usage sections ... OK
+* checking Rd contents ... OK
+* checking for unstated dependencies in examples ... OK
+* checking examples ... OK
+* checking for unstated dependencies in 'tests' ... OK
+* checking tests ... SKIPPED
+* DONE
+Status: 2 NOTEs
