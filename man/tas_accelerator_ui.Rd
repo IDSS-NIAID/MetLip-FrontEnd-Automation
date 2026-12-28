@@ -3,7 +3,7 @@
 \name{tas_accelerator_ui}
 \alias{tas_accelerator_ui}
 \title{tas_accelerator_ui
-UI element for TAS eaccelerator tab}
+UI element for TAS Accelerator tab}
 \usage{
 tas_accelerator_ui(id)
 }
@@ -15,5 +15,5 @@ A shiny UI element
 }
 \description{
 tas_accelerator_ui
-UI element for TAS eaccelerator tab
+UI element for TAS Accelerator tab
 }

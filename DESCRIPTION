@@ -1,11 +1,12 @@
 Package: MetLipAutomation
 Title: MetLip front end automation
-Version: 2.6.0
+Version: 2.12.5
 Authors@R: c(person('Ian', 'Lacroix', email = 'ian.lacroix@nih.gov',
                     role = c('cre', 'aut')),
              person('Randy', 'Johnson', email = 'randall.johnson@nih.gov',
                     role = 'aut'))
-Description: Utility package with tools for autmoation of MetLip workflows.
+Description: Tools for automation of MetLip workflows, including sample accessioning,
+    sequence generation, metabolomics and lipidomics processing, and omics stitching.
 License: MIT + file LICENSE
 Depends: R (>= 4.4)
 Remotes:
@@ -14,6 +15,7 @@ Imports:
   dplyr,
   DT,
   fishualize,
+  GGally,
   ggplot2,
   ggsci (>= 5.2.0),
   grDevices,
@@ -25,6 +27,7 @@ Imports:
   jsonlite,
   lubridate,
   magrittr,
+  plotly,
   purrr,
   qcdrift,
   readxl,
@@ -48,7 +51,8 @@ Encoding: UTF-8
 Suggests: 
     knitr,
     quarto,
+    ragg,
     rmarkdown,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

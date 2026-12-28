@@ -1,0 +1,135 @@
+---
+title: "Omics Stitching Report"
+format:
+  html:
+    embed-resources: true
+    toc: true
+    theme: flatly
+params:
+  snapshot: null
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{=html}
+<style>
+body {background:#f4f7fa;color:#203248;font-family:system-ui,-apple-system,sans-serif;}
+main {background:#fff;padding:28px;border:1px solid #dce5ec;border-radius:10px;}
+h1,h2,h3 {color:#176d80;}
+.stitch-summary {border-left:4px solid #176d80;background:#edf6f8;padding:16px 20px;border-radius:8px;margin:16px 0;}
+.stitch-settings {width:100%;font-size:14px;margin:16px 0 24px;}
+.stitch-settings th {background:#edf6f8;color:#176d80;}
+.stitch-settings th,.stitch-settings td {padding:10px 14px;border-bottom:1px solid #dce5ec;vertical-align:top;text-align:left;}
+.stitch-settings tbody tr:nth-child(even) {background:#f7fafc;}
+</style>
+```
+
+```{r}
+# EMBEDDED_STITCHING_SNAPSHOT
+esc <- function(x) as.character(htmltools::htmlEscape(as.character(x)))
+emit_plot <- function(code, view, width = 9, height = 6) {
+  child <- new.env(parent = environment()); child$view <- view
+  cat(knitr::knit_child(text = c(paste0("```{r, fig.width=", width, ", fig.height=", height, "}"), code, "```"),
+    envir = child, quiet = TRUE), sep = "\n")
+}
+```
+
+```{r results='asis'}
+h <- snapshot$header
+cat('<div class="stitch-summary"><h2>', esc(h$Project), '</h2><p>', esc(h$Author), ' · ', esc(h$Committed),
+    '</p><p><strong>Selected handle: ', esc(h$Selected_handle), '</strong></p><p>', h$Features,
+    ' metabolites · ', h$Samples, ' paired samples</p></div>', sep = '')
+```
+
+## Processing methods
+
+```{r results='asis'}
+cat('<p>', esc(snapshot$methods$overview), '</p><p>', esc(snapshot$methods$cleanup), '</p>\n', sep = '')
+cat('<h3>Preprocessing settings</h3>\n')
+cat(as.character(knitr::kable(snapshot$methods$preprocessing, format = 'html', escape = TRUE,
+  row.names = FALSE, table.attr = 'class="stitch-settings"')))
+cat('<h3>Stitching and PCA settings</h3>\n')
+cat(as.character(knitr::kable(snapshot$methods$analysis, format = 'html', escape = TRUE,
+  row.names = FALSE, table.attr = 'class="stitch-settings"')))
+```
+
+## Stitch diagnostics
+
+```{r results='asis'}
+diagnostics <- snapshot$diagnostics
+plots <- stitch_diagnostic_plots(diagnostics, diagnostics$selected)
+if (!length(plots)) {
+  cat(if (diagnostics$route == 'total') 'Handle diagnostics do not apply to reference-total scaling.' else 'No usable handle diagnostic plots are available.')
+}
+for (name in names(plots)) {
+  image <- report_diagnostic_png(plots[[name]], height = max(4, min(18, nrow(diagnostics$ranking) * .35)))
+  cat('<img alt="', esc(plots[[name]]$labels$title), '" style="width:100%;height:auto" src="data:image/png;base64,', image, '"/>\n', sep = '')
+}
+```
+
+## PCA Pairs
+
+Final plots use the selected overlap policy. Ranked assessments retain both method measurements.
+
+:::::: {.panel-tabset}
+
+```{r results='asis'}
+for (view in snapshot$views) {
+  cat('\n### <span>', gsub('[\r\n]', ' ', esc(view$label)), '</span>\n\n', sep = '')
+  if (!is.null(view$error) || length(view$pcs) < 2) {
+    cat(esc(if (!is.null(view$error)) view$error else 'At least two PCs contributing 5% each are required.')); next
+  }
+  cat(':::: {.panel-tabset}\n\n#### Scores\n\n')
+  size <- max(7, length(view$pcs) * 1.7)
+  emit_plot('report_pairs(view, "scores")', view, size, size)
+  cat('\n#### Loadings\n\n')
+  emit_plot('report_pairs(view, "loadings")', view, size, size)
+  cat('\n::::\n\n')
+}
+```
+
+::::::
+
+## 3D PCA
+
+:::::: {.panel-tabset}
+
+```{r results='asis'}
+for (view in snapshot$views) {
+  cat('\n### <span>', gsub('[\r\n]', ' ', esc(view$label)), '</span>\n\n', sep = '')
+  if (!is.null(view$error) || length(view$pcs) < 3) {
+    cat(esc(if (!is.null(view$error)) view$error else 'At least three PCs contributing 5% each are required.')); next
+  }
+  cat(':::: {.panel-tabset}\n\n#### Scores\n\n')
+  emit_plot('report_three(view, "scores")', view)
+  cat('\n#### Loadings\n\n')
+  emit_plot('report_three(view, "loadings")', view)
+  cat('\n::::\n\n')
+}
+```
+
+::::::
+
+## 2D PCA
+
+:::::: {.panel-tabset}
+
+```{r results='asis'}
+for (view in snapshot$views) {
+  cat('\n### <span>', gsub('[\r\n]', ' ', esc(view$label)), '</span>\n\n', sep = '')
+  if (!is.null(view$error) || length(view$pcs) < 2) {
+    cat(esc(if (!is.null(view$error)) view$error else 'At least two PCs contributing 5% each are required.')); next
+  }
+  cat(':::: {.panel-tabset}\n\n#### Scores\n\n')
+  emit_plot('report_two(view, "scores")', view)
+  cat('\n#### Loadings\n\n')
+  emit_plot('report_two(view, "loadings")', view)
+  cat('\n#### Variance\n\n')
+  emit_plot('report_scree(view)', view)
+  cat('\n::::\n\n')
+}
+```
+
+::::::
