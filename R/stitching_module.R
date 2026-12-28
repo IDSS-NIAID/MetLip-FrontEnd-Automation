@@ -108,7 +108,7 @@ stitching_ui <- function(id) {
   ui <- shiny::div(class = "metlip-processing metlip-stitching", id = ns("container"), `data-metlip-prefix` = ns(""),
     shiny::div(class = "app-header", shiny::h1("Omics Stitching"),
       shiny::p("This workspace provides the tools needed to optimally stitch two omics data sets"),
-      shiny::span(class = "app-version", "v2.12.3")),
+      shiny::span(class = "app-version", "v2.12.4")),
     shiny::sidebarLayout(
       shiny::sidebarPanel(width = 3,
         shiny::textInput(ns("title"), "Project / report title", "Omics stitching diagnostics"),
@@ -254,7 +254,7 @@ stitching_ui <- function(id) {
               shiny::p("Candidate PCA retains both measurements of shared compounds so their loadings can be compared. The final export follows your overlap policy: prefer one method, keep both, or choose per compound. Keeping both gives that compound two feature columns in PCA and can increase its influence."),
               shiny::p("After overlap resolution the app fits final PCA again, so its axes and component percentages can differ from candidate diagnostics. No averaging of overlapping measurements is performed. The committed snapshot records the chosen factors, features, settings and decisions. Review handle imputation, sample exclusions, factor sizes and PCA sensitivity before interpreting the stitched matrix.")))))))
   htmltools::attachDependencies(ui, list(metlip_processing_module_dependency(),
-    htmltools::htmlDependency("metlip-stitching", "0.8.2",
+    htmltools::htmlDependency("metlip-stitching", "0.9.0",
       src = c(file = metlip_stitching_resource("www")), stylesheet = "stitching.css", script = "stitching.js")))
 }
 

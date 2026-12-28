@@ -1,10 +1,10 @@
 # MetLip Front-End Automation
 
-`MetLipAutomation` is an R package and four-tab Shiny dashboard for metabolomics and lipidomics. Version **2.12.3** supports Technology Accessioning System (TAS) sample retrieval, acquired-sample naming, plate metadata, SciexOS sequence files, independent processing of acquired data with MetLip Processing v2.6.0, and Omics Stitching v2.12.3.
+`MetLipAutomation` is an R package and four-tab Shiny dashboard for metabolomics and lipidomics. Version **2.12.4** supports Technology Accessioning System (TAS) sample retrieval, acquired-sample naming, plate metadata, SciexOS sequence files, independent processing of acquired data with MetLip Processing v2.6.0, and Omics Stitching v2.12.4.
 
-Version `2.12.3` is a **release candidate until the merge and deployment checks pass**. A version label alone does not identify a tested GitHub commit. See [merge and Connect deployment instructions](deploy/connect/README.md) for validation, revision pinning, staging acceptance and rollback.
+Version `2.12.4` is a **release candidate until the merge and deployment checks pass**. A version label alone does not identify a tested GitHub commit. See [merge and Connect deployment instructions](deploy/connect/README.md) for validation, revision pinning, staging acceptance and rollback.
 
-Version 2.12.3 titles the HTML report **Omics Stitching Report**, uses fixed Mountain Standard Time (UTC-07:00, year-round), and presents selected parameters in labeled settings tables. Reports include the final handle, stitch diagnostics, PCA pairs, interactive 3D PCA and 2D PCA. Reports omit measurement and audit data tables; only parameter-summary tables appear. QMD downloads embed compressed plotting data; HTML generation is cached per committed result. Report preparation uses the same infinity-path ion animation as PCA pairs loading, with reduced-motion support.
+Version 2.12.4 titles the HTML report **Omics Stitching Report**, uses fixed Mountain Standard Time (UTC-07:00, year-round), and presents selected parameters in labeled settings tables. Reports include the final handle, stitch diagnostics, PCA pairs, interactive 3D PCA and 2D PCA. Reports omit measurement and audit data tables; only parameter-summary tables appear. QMD downloads embed compressed plotting data; HTML generation is cached per committed result. Report preparation uses the same infinity-path droplet animation with a transient fading trail as PCA pairs loading, with reduced-motion support.
 
 The repository contains:
 
@@ -23,7 +23,7 @@ The repository contains:
 
 ## Requirements and installation
 
-The package requires **R 4.4 or later**. The checked-in deployment lockfile is a historical 2.6.0 local snapshot recording **R 4.6.1**; it has not been regenerated or validated for 2.12.3. Select an available supported R runtime on the target host and regenerate the lockfile from the tested installation before deploying. `qcdrift` is pinned to `Hood-BIFX/qcdrift@d4cc6399e0ed54748d787290494d0118a0ab9c2c`. Report R packages are declared in the package's `Suggests` and explicitly included in the deployment environment: `quarto`, `knitr`, `rmarkdown` and `htmltools`.
+The package requires **R 4.4 or later**. The checked-in deployment lockfile is a historical 2.6.0 local snapshot recording **R 4.6.1**; it has not been regenerated or validated for 2.12.4. Select an available supported R runtime on the target host and regenerate the lockfile from the tested installation before deploying. `qcdrift` is pinned to `Hood-BIFX/qcdrift@d4cc6399e0ed54748d787290494d0118a0ab9c2c`. Report R packages are declared in the package's `Suggests` and explicitly included in the deployment environment: `quarto`, `knitr`, `rmarkdown` and `htmltools`.
 
 From the repository root, install dependencies and the local package with a supported R runtime:
 
@@ -110,7 +110,7 @@ Downloads include CSV/TSV matrices, PDFs, PCA models, ZIP bundles, HTML reports 
 
 Reports include all available PCA figures (scores, loadings, biplot, pairs and scree) and the current left/right exploratory comparison views, labeled separately from the committed workflow. Report images scale proportionally, and the source archive retains their captured geometry and settings. Reports use template 0.14.0 and snapshot schema 6 with older-field compatibility. Normalization-factor tables and exports remain available; the retired factor plot remains excluded. Results and exports belong to the current session and use temporary storage.
 
-### 4. Omics Stitching (v2.12.3)
+### 4. Omics Stitching (v2.12.4)
 
 The **Example data** section sits below Author. **See corresponding publication** appears after **Use example data** successfully loads the example and opens the [publication supplied for the example data](https://www.tandfonline.com/doi/full/10.1080/19490976.2026.2778845) in a new tab. Returning to **Use own files** hides the publication button.
 

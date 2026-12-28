@@ -31,11 +31,17 @@
 .metlip-stitching .shiny-plot-output:empty + .stitch-ion-loader,
 .metlip-stitching .shiny-plot-output.recalculating + .stitch-ion-loader {display:flex;}
 .metlip-stitching .stitch-ion-orbit {display:block;position:relative;width:120px;height:60px;flex-shrink:0;}
-.metlip-stitching .stitch-ion-orbit path {fill:none;stroke:#84bec8;stroke-width:2;}
-.metlip-stitching .stitch-ion-particle {position:absolute;left:0;top:0;width:12px;height:12px;border-radius:50%;background:#147f9b;color:#fff;font:11px/12px sans-serif;text-align:center;box-shadow:0 0 10px #37badc;offset-path:path("M60 30 C40 0 5 0 5 30 C5 60 40 60 60 30 C80 0 115 0 115 30 C115 60 80 60 60 30");offset-rotate:0deg;animation:stitch-ion-orbit 2.4s linear infinite;}
+.metlip-stitching .stitch-orbit-guide {opacity:0;}
+.metlip-stitching .stitch-orbit-guide path {fill:none;stroke:#84bec8;stroke-width:2;}
+.metlip-stitching .stitch-ion-particle,.metlip-stitching .stitch-ion-trace {position:absolute;left:0;top:0;offset-path:path("M60 30 C40 0 5 0 5 30 C5 60 40 60 60 30 C80 0 115 0 115 30 C115 60 80 60 60 30");offset-anchor:50% 50%;offset-rotate:auto;animation:stitch-ion-orbit 2.4s linear infinite;}
+.metlip-stitching .stitch-ion-particle {width:18px;height:14px;z-index:1;filter:drop-shadow(0 0 3px #37badc66);}
+.metlip-stitching .stitch-fluid-droplet {display:block;overflow:visible;}
+.metlip-stitching .stitch-drop-body {fill:#147f9b;}
+.metlip-stitching .stitch-drop-shine {fill:#b5f4f2;opacity:.8;}
+.metlip-stitching .stitch-ion-trace {width:calc(7px - var(--stitch-trace-step) * .3px);height:calc(7px - var(--stitch-trace-step) * .3px);border-radius:50%;background:#20a6ba;opacity:calc(.45 - var(--stitch-trace-step) * .022);animation-delay:calc(-2.4s + var(--stitch-trace-step) * .018s);}
 .metlip-stitching button:disabled {opacity:.5;cursor:not-allowed;}
 @keyframes stitch-ion-orbit {from {offset-distance:0%;} to {offset-distance:100%;}}
-@media (prefers-reduced-motion:reduce) {.metlip-stitching .stitch-ion-particle {animation:none;}}
+@media (prefers-reduced-motion:reduce) {.metlip-stitching .stitch-ion-particle {animation:none;}.metlip-stitching .stitch-ion-trace {display:none;}.metlip-stitching .stitch-orbit-guide {opacity:.7;}}
 .metlip-stitching .stitch-agreement-plot {position:relative;}
 .metlip-stitching .stitch-agreement-tooltip {position:absolute;z-index:10;pointer-events:none;width:300px;max-width:90%;padding:12px 14px;background:#fff;border:1px solid #b9dce1;border-radius:8px;box-shadow:0 4px 14px #173e4d26;color:#203c48;}
 .metlip-stitching .stitch-agreement-tooltip strong {display:block;margin-bottom:6px;overflow-wrap:anywhere;}
