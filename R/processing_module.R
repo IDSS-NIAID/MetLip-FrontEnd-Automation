@@ -12,6 +12,7 @@ matching_column_names <- function(upload, delimiter = "auto", sheet = 1) {
 
 metlip_processing_ui <- function(id) {
   ns <- shiny::NS(id)
+  defaults <- default_settings()
   tabs <- function(...) {
     ui <- shiny::tabsetPanel(id = ns("tabs"), ...)
     # Start hidden before the session connects; showTab reveals this same tab
@@ -79,9 +80,9 @@ metlip_processing_ui <- function(id) {
         shiny::selectInput(ns("data_delim"), "Data delimiter", choices = c("Auto-detect" = "auto", "Comma" = ",", "Tab" = "\t")),
         shiny::conditionalPanel("input.processing_mode !== 'adduct_only'", ns = ns,
         shiny::selectInput(ns("meta_delim"), "Metadata delimiter (text files)", choices = c("Auto-detect" = "auto", "Comma" = ",", "Tab" = "\t")),
-        shiny::textInput(ns("blank_pattern"), "Blank sample-ID pattern", "^Blank(_[0-9]+)?(_batch_[0-9]+)?$"),
-        shiny::textInput(ns("qc_pattern"), "QC sample-ID pattern", "^QC(_[0-9]+)?(_batch_[0-9]+)?$"),
-        shiny::helpText("Defaults recognize Blank/QC names with optional numbers and batch suffixes, such as Blank_0_batch_0001 and QC_1_batch_0002. Patterns are case-insensitive. Sample-ID matching to metadata is case-sensitive."))),
+        shiny::textInput(ns("blank_pattern"), "Blank sample-ID pattern", defaults$blank_pattern),
+        shiny::textInput(ns("qc_pattern"), "QC sample-ID pattern", defaults$qc_pattern),
+        shiny::helpText("By default, IDs starting with QC (QC-01-Chloroform, QC1) or containing QC as a separate word (Pooled_QC, Sample_QC_1) are QCs. Blank IDs allow optional numbers and batch suffixes, such as Blank_0_batch_0001. Patterns ignore case. Metadata matching is case-sensitive."))),
       shiny::hr(), shiny::actionButton(ns("inspect"), "Review inputs", class = "btn-primary", width = "100%"),
       shiny::br(), shiny::br(), shiny::actionButton(ns("run"), "Run processing", class = "btn-primary", width = "100%"),
       shiny::helpText("Changing an input or processing setting clears the prior review and results.")),

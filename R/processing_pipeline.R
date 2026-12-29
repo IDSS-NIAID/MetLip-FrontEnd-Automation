@@ -62,7 +62,8 @@ default_settings <- function() {
        input_delimiter = "auto", metadata_delimiter = "auto", orientation = "auto",
        sample_name_column = NULL, metadata_name_column = NULL,
        blank_pattern = "^Blank(_[0-9]+)?(_batch_[0-9]+)?$",
-       qc_pattern = "^QC(_[0-9]+)?(_batch_[0-9]+)?$", density_sample_alpha = 0.15,
+       # Allow any QC prefix, or a separate QC token as in Pooled_QC.
+       qc_pattern = "^QC|[^[:alnum:]]QC([^[:alnum:]]|$)", density_sample_alpha = 0.15,
        density_sample_linewidth = 0.5, density_mean_linewidth = 1.3)
 }
 
