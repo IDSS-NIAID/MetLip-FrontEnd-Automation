@@ -1,8 +1,9 @@
 comparison_defaults <- function(data_type = "lipidomics") {
   lipidomics <- analysis_terms(data_type)$id == "lipidomics"
-  list(left_method = "tsn", left_scale = "unit",
+  default_scale <- if (lipidomics) "pareto" else "unit"
+  list(left_method = "tsn", left_scale = default_scale,
     right_method = if (lipidomics) "pqn" else "tsn", right_scale = "unit",
-    selected_method = "tsn", selected_scale = if (lipidomics) "pareto" else "unit")
+    selected_method = "tsn", selected_scale = default_scale)
 }
 
 comparison_ui <- function(id, processing_ns = identity) {

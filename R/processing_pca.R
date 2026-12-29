@@ -216,10 +216,12 @@ pca_axis_label <- function(pca, pc, quantity = "") {
   sprintf("%s (%.1f%%%s)", pc, pca$variance$Variance_percent[i], if (identical(pca$settings$center, FALSE)) " sum of squares" else "")
 }
 
-pca_plot_context <- function(pca) {
-  paste(if (pca$settings$stage %in% c("tsn", "prepared")) paste("Normalization:", pca$settings$normalization) else "Filtered/imputed",
-    if (pca$settings$transform == "log2") "log2" else "untransformed",
-    if (identical(pca$settings$center, FALSE)) "No centering or scaling" else paste(pca$settings$scaling, "scaling; mean centered"), sep = " | ")
+pca_plot_context <- function(pca, sep = " | ") {
+  s <- pca$settings
+  paste(if (s$stage %in% c("tsn", "prepared")) normalization_labels[[s$normalization]] else "Filtered/imputed",
+    if (s$transform == "log2") "Log2" else "No transformation",
+    switch(s$scaling, pareto = "Pareto scaling", as_is = "No centering or scaling",
+      scaling_labels[[s$scaling]]), sep = sep)
 }
 
 # Metadata headers are used verbatim; the first column is always the sample ID.
@@ -576,7 +578,7 @@ pca_biplot_methods <- function() c(
 # triangle blank instead of drawing empty panel borders and grid lines.
 pca_pairs_facet <- function() {
   facet <- ggplot2::facet_grid(.row ~ .column, scales = "free", drop = FALSE)
-  ggplot2::ggproto(NULL, facet,
+  ggplot2::ggproto("PcaPairsFacet", facet,
     draw_panels = function(self, panels, layout, ...) {
       panels[layout$ROW < layout$COL] <- list(grid::nullGrob())
       ggplot2::ggproto_parent(ggplot2::FacetGrid, self)$draw_panels(panels, layout, ...)
@@ -601,6 +603,8 @@ pca_pairs_plot <- function(pca, pcs, color = "", mode = "auto", shape = ".Role",
   diagonal <- data.frame(.x = vapply(pcs, function(pc) mean(range(scores[[pc]])), numeric(1)),
     .y = vapply(pcs, function(pc) mean(range(scores[[pc]])), numeric(1)),
     .row = pcs, .column = pcs, .label = vapply(pcs, function(pc) pca_axis_label(pca, pc), character(1)))
+  # Keep .label intact for the axis titles when a pair is zoomed.
+  diagonal$.text <- sprintf("%s\n%.1f%%", pcs, pca$variance$Variance_percent[match(pcs, pca$variance$PC)])
   for (key in c(".row", ".column")) {
     d[[key]] <- factor(d[[key]], levels = pcs)
     diagonal[[key]] <- factor(diagonal[[key]], levels = pcs)
@@ -612,10 +616,11 @@ pca_pairs_plot <- function(pca, pcs, color = "", mode = "auto", shape = ".Role",
   p <- ggplot2::ggplot(d, ggplot2::aes(x = .x, y = .y))
   p <- p + pca_point_layers(d, color, shape, size = 1.7, alpha = .8, colors = colors)
   p + ggplot2::geom_blank(data = bounds) +
-    ggplot2::geom_text(data = diagonal, ggplot2::aes(label = .label), size = 3.5) +
+    ggplot2::geom_text(data = diagonal, ggplot2::aes(label = .text), size = 3.5) +
     pca_pairs_facet() +
     ggplot2::labs(title = "PCA scores pairs plot", subtitle = pca_plot_context(pca), x = NULL, y = NULL,
-      caption = paste("Each PC pair is shown once in the lower triangle. Columns: x PCs; rows: y PCs.\nDiagonal labels show component percentages. No correlation tests are performed.",
+      caption = paste("Each pair appears once. Columns give the x component and rows give the y component.",
+        paste0("Diagonal percentages show ", tolower(pca_variance_label(pca)), " per component. No correlation tests are performed."),
         pca_scope_caption(pca), sep = "\n")) + pca_theme()
 }
 
@@ -826,70 +831,118 @@ pca_hover_tooltip <- function(plot, hover) {
     shiny::strong("Sample ID: "), shiny::span(as.character(near$Acquired_Sample_ID[1])))
 }
 
+# Match the visible PCs, including a single focused cell of the pairs grid.
+pca_contribution_label <- function(pca, tab, view, focus = NULL) {
+  if (is.null(pca) || !tab %in% c("scores", "loadings", "biplot", "pairs")) return("")
+  pcs <- if (tab == "pairs") {
+    if (all(c(".column", ".row") %in% names(focus)))
+      c(focus$.column, focus$.row) else view$pairs
+  } else c(view$x, view$y)
+  pcs <- unique(pcs[nzchar(pcs)])
+  if (!length(pcs) || (length(pcs) < 2L && tab %in% c("biplot", "pairs"))) return("")
+  # Sum the original contributions before rounding, including nonconsecutive PCs.
+  share <- sum(pca$variance$Variance_percent[match(pcs, pca$variance$PC)])
+  label <- paste(pcs, collapse = " + ")
+  if (identical(pca$settings$center, FALSE))
+    sprintf("%s %s for %.1f%% of the uncentered sum of squares", label,
+      if (length(pcs) == 1L) "accounts" else "account", share)
+  else sprintf("%s %s %.1f%% of variance", label, if (length(pcs) == 1L) "explains" else "explain", share)
+}
+
 pca_ui <- function(id) {
   ns <- shiny::NS(id)
-  zoom_controls <- function(kind) shiny::div(class = "download-row",
-    shiny::actionButton(ns(paste0(kind, "_reset")), "Reset zoom"))
-  figure <- function(output_id, kind, height = paste0(pca_plot_height(paste0("pca_", kind)), "px"), hover = NULL) htmltools::tagAppendAttributes(legend_figure_ui(htmltools::tagAppendAttributes(export_plot_output(shiny::plotOutput(ns(output_id), height = height,
-    brush = shiny::brushOpts(ns(paste0(kind, "_brush")), resetOnNew = TRUE),
-    dblclick = ns(paste0(kind, "_dblclick")), hover = hover), paste0("pca_", kind)),
-    `data-zoom-complete` = ns(paste0(kind, "_brush_end"))), ns(paste0(kind, "_legend_ui")), height),
-    class = if (matched_pca_plot(paste0("pca_", kind))) "pca-figure pca-matched-figure" else "pca-figure")
-  shiny::tagList(
-    shiny::p("With processing enabled, enter a selection rationale and commit your workflow in Compare preprocessing to open PCA. Prepared data: choose Skip processing in the sidebar, review inputs, then Load prepared data. PCA and downloads use the sidebar adjustments immediately; all default to None."),
-    shiny::uiOutput(ns("status")),
-    pathway_ui(ns("pathways")),
-    shiny::selectInput(ns("qc_mode"), "QC handling in final PCA", choices = pca_qc_choices, selected = "exclude", width = "100%"),
-    shiny::helpText("By default, PCA excludes QCs from the fit and scores. Fitting eligible QCs alongside study samples and any included blanks can change the components and explained variance. This choice affects PCA only."),
-    shiny::checkboxInput(ns("wide"), "Use full width for figures", TRUE),
-    shiny::fluidRow(
-      shiny::column(2, shiny::selectInput(ns("x"), "X component", choices = character())),
-      shiny::column(2, shiny::selectInput(ns("y"), "Y component", choices = character())),
-      shiny::column(3, shiny::selectInput(ns("color"), "Color scores by metadata", choices = c("None" = ""))),
-      shiny::column(2, shiny::selectInput(ns("color_mode"), "Metadata coloring", c("Automatic" = "auto", "Categorical" = "categorical", "Continuous numeric" = "continuous"))),
-      shiny::column(3, shiny::selectInput(ns("shape"), "Shape scores by metadata", choices = c("None" = "", "Sample role" = ".Role"), selected = ".Role"))),
-    shiny::helpText("Component selectors include only PCs contributing at least 5% of total variance, or uncentered sums of squares when centering is off. The cutoff uses unrounded percentages. Component contributions and numerical tables retain all fitted PCs."),
-    shiny::helpText("Choose color and shape independently for Scores, Biplot and Pairs. All metadata fields except the matching ID are available, including names with spaces. Automatic color uses a gradient for numeric values; choose Categorical for numeric group codes or batch labels. Shape always treats values as categories (maximum 12; a few categories are easier to distinguish). Missing color is grey; missing shape is a cross. Neither mapping changes the fit."),
-    shiny::helpText("Hover over a point in Scores, Biplot or Pairs to see its sample ID."),
-    shiny::helpText("Dashed lines mark zero in Scores, Loadings and Biplot. Their full views are centered on the origin. Scores and loadings use the same selected PCs but different numerical units; compare direction and sign, not numerical distances between the plots. Percentages describe centered variance, or uncentered sums of squares when centering is off. Loadings are shown as points; the Biplot shows arrows."),
-    shiny::helpText("Drag a box to zoom. Double-click or click Reset zoom to restore the full view. Each figure keeps its own zoom; in Pairs, zoom focuses the selected PC pair. Downloads and reports retain the plot proportions, display settings and zoom. Long legends continue separately."),
-    shiny::tabsetPanel(id = ns("plot_tab"),
-      shiny::tabPanel("Scores", value = "scores", shiny::checkboxInput(ns("labels"), "Label samples (overlapping labels may be omitted)", FALSE),
-        shiny::div(class = "pca-hover-plot",
-          figure("scores", "scores",
-            hover = shiny::hoverOpts(ns("scores_hover"), delay = 100, nullOutside = TRUE)),
-          shiny::uiOutput(ns("scores_tooltip"))), zoom_controls("scores")),
+  plot_guide <- function(kind, hint, ...) shiny::div(class = "pca-plot-guide",
+    shiny::p(hint), ...,
+    shiny::actionButton(ns(paste0(kind, "_reset")), "Reset zoom", class = "btn-sm"))
+  figure <- function(kind, output_id = kind) {
+    key <- paste0("pca_", kind)
+    height <- paste0(pca_plot_height(key), "px")
+    hover <- if (kind %in% c("scores", "biplot", "pairs"))
+      shiny::hoverOpts(ns(paste0(kind, "_hover")), delay = 100, nullOutside = TRUE)
+    plot <- shiny::plotOutput(ns(output_id), height = height, hover = hover,
+      brush = shiny::brushOpts(ns(paste0(kind, "_brush")), resetOnNew = TRUE),
+      dblclick = ns(paste0(kind, "_dblclick")))
+    plot <- htmltools::tagAppendAttributes(export_plot_output(plot, key),
+      `data-zoom-complete` = ns(paste0(kind, "_brush_end")))
+    chart <- legend_figure_ui(plot, ns(paste0(kind, "_legend_ui")), height)
+    if (!matched_pca_plot(key)) return(htmltools::tagAppendAttributes(chart, class = "pca-figure"))
+    chart <- htmltools::tagAppendAttributes(chart, class = "pca-figure pca-matched-figure")
+    if (!is.null(hover)) chart <- shiny::div(class = "pca-hover-plot", chart,
+      shiny::uiOutput(ns(paste0(kind, "_tooltip"))))
+    shiny::div(class = "pca-plot-scroll", chart)
+  }
+
+  # Hide shared controls in place so tab changes preserve all inputs and exports.
+  axes <- "['scores', 'loadings', 'biplot'].includes(input.plot_tab)"
+  samples <- "['scores', 'biplot', 'pairs'].includes(input.plot_tab)"
+  toolbar <- shiny::div(class = "pca-toolbar",
+    shiny::conditionalPanel("input.plot_tab !== 'palette'", ns = ns,
+      shiny::selectInput(ns("qc_mode"), "QC handling", pca_qc_choices, selected = "exclude")),
+    shiny::conditionalPanel(paste(axes, "&& output.component_count > 0"), ns = ns,
+      shiny::selectInput(ns("x"), "X component", choices = character())),
+    shiny::conditionalPanel(paste(axes, "&& output.component_count > 1"), ns = ns,
+      shiny::selectInput(ns("y"), "Y component", choices = character())),
+    shiny::conditionalPanel("input.plot_tab === 'pairs'", ns = ns, class = "pca-pairs-control",
+      shiny::selectizeInput(ns("pairs"), "Components (2 to 6)", choices = character(),
+        multiple = TRUE, options = list(maxItems = 6))),
+    shiny::conditionalPanel(samples, ns = ns,
+      shiny::selectInput(ns("color"), "Color scores by", c("None" = ""))),
+    shiny::conditionalPanel(paste(samples, "&& input.color !== ''"), ns = ns,
+      shiny::selectInput(ns("color_mode"), "Color type",
+        c("Automatic" = "auto", "Categorical" = "categorical", "Continuous numeric" = "continuous"))),
+    shiny::conditionalPanel(samples, ns = ns,
+      shiny::selectInput(ns("shape"), "Shape scores by",
+        c("None" = "", "Sample role" = ".Role"), selected = ".Role")))
+
+  shiny::div(class = "pca-workspace",
+    shiny::div(class = "pca-summary",
+      shiny::uiOutput(ns("status")),
+      htmltools::tagAppendAttributes(shiny::textOutput(ns("contribution"), inline = TRUE),
+        class = "pca-contribution", `aria-live` = "polite")),
+    shiny::div(class = "pca-options",
+      pathway_ui(ns("pathways")),
+      shiny::tags$details(shiny::tags$summary("Plot guide and fit details"),
+        shiny::uiOutput(ns("fit_details")),
+        shiny::p("Only components contributing at least 5% before rounding are selectable. Component contributions and tables retain all fitted PCs. Dashed lines mark zero. Scores and loadings use different units."),
+        shiny::p("Including eligible QCs refits PCA and updates tables, figures and reports. Blank inclusion follows Input review. Prepared QCs require complete measurements. To change prepared-data adjustments, turn off full width to reveal the sidebar."),
+        shiny::p("Hover over a sample for its ID. Drag to zoom and double-click to reset. Each figure keeps its own zoom, including in downloads and reports. Overlapping labels may be omitted."),
+        shiny::p("Scores, Biplot and Pairs share sample colors and shapes. Automatic color uses a gradient for numeric values. Choose Categorical for numeric group codes. Shapes support up to 12 categories. Missing colors appear grey and missing shapes appear as crosses. These settings only affect the display."),
+        shiny::p("Add pathway annotations to color or shape loadings and color biplot arrows. Highlighted loadings keep their group colors. Biplot arrows have a separate legend. Set the top feature count to zero to show only your selections. The multiplier changes all arrow lengths equally.")),
+      shiny::checkboxInput(ns("wide"), "Full width", TRUE)),
+    shiny::tabsetPanel(id = ns("plot_tab"), header = toolbar,
+      shiny::tabPanel("Scores", value = "scores",
+        plot_guide("scores", "Each point is a sample. Nearby points have similar scores on the displayed components.",
+          shiny::checkboxInput(ns("labels"), "Label samples", FALSE)),
+        figure("scores")),
       shiny::tabPanel("Loadings", value = "loadings",
-        shiny::fluidRow(
-          shiny::column(4, shiny::selectInput(ns("feature_color"), "Color loadings by pathway", c("None" = ""))),
-          shiny::column(4, shiny::selectInput(ns("feature_mode"), "Feature coloring", c("Categorical" = "categorical", "Automatic" = "auto", "Continuous numeric" = "continuous"))),
-          shiny::column(4, shiny::selectInput(ns("feature_shape"), "Shape loadings by pathway", c("None" = "")))),
-        shiny::helpText("Upload optional pathway annotations above to enable these fields. Shape supports at most 12 categories; condensed categories work well. Missing color is grey; missing shape is a cross. Top features retain their category colors and use larger points."),
-        shiny::numericInput(ns("top_n"), "Highlight / label top features on selected axes", 15, min = 0, max = 100, step = 1),
-        figure("loadings", "loadings"), zoom_controls("loadings")),
+        shiny::div(class = "pca-toolbar",
+          shiny::numericInput(ns("top_n"), "Top features to label", 15, min = 0, max = 100, step = 1),
+          shiny::conditionalPanel("output.has_pathways", ns = ns,
+            shiny::selectInput(ns("feature_color"), "Color loadings by pathway", c("None" = ""))),
+          shiny::conditionalPanel("output.has_pathways && input.feature_color !== ''", ns = ns,
+            shiny::selectInput(ns("feature_mode"), "Feature color type", c("Categorical" = "categorical", "Automatic" = "auto", "Continuous numeric" = "continuous"))),
+          shiny::conditionalPanel("output.has_pathways", ns = ns,
+            shiny::selectInput(ns("feature_shape"), "Shape loadings by pathway", c("None" = "")))),
+        plot_guide("loadings", "Features farther from the origin have larger weights on the displayed components."),
+        figure("loadings")),
       shiny::tabPanel("Biplot", value = "biplot",
-        shiny::fluidRow(
-          shiny::column(6, shiny::selectInput(ns("biplot_feature_color"), "Color feature arrows by pathway", c("None" = ""))),
-          shiny::column(6, shiny::selectInput(ns("biplot_feature_mode"), "Arrow coloring", c("Categorical" = "categorical", "Automatic" = "auto", "Continuous numeric" = "continuous")))),
-        shiny::helpText("Feature arrow colors have their own legend. Sample points use the metadata color and shape controls above."),
-        shiny::fluidRow(
-          shiny::column(3, shiny::numericInput(ns("biplot_top_n"), "Top features to display", 15, min = 0, max = 100, step = 1)),
-          shiny::column(6, shiny::selectizeInput(ns("biplot_features"), "Additional features", choices = character(), multiple = TRUE)),
-          shiny::column(3, shiny::numericInput(ns("biplot_multiplier"), "Arrow display multiplier", 1, min = 0, step = .1))),
-        shiny::checkboxInput(ns("biplot_labels"), "Label samples (overlapping labels may be omitted)", FALSE),
-        shiny::helpText("Top features are ranked by the sum of squared rotation coefficients on the selected PCs. This is a display ranking. Additional selections are always included; choose 0 for manual-only arrows. The positive multiplier expands all arrows equally relative to automatic scaling."),
-        shiny::div(class = "pca-hover-plot",
-          figure("biplot", "biplot",
-            hover = shiny::hoverOpts(ns("biplot_hover"), delay = 100, nullOutside = TRUE)),
-          shiny::uiOutput(ns("biplot_tooltip"))), zoom_controls("biplot")),
-      shiny::tabPanel("Pairs", value = "pairs", shiny::selectizeInput(ns("pairs"), "Components for scores pairs plot (2 to 6)", choices = character(),
-        multiple = TRUE, options = list(maxItems = 6)),
-        shiny::div(class = "pca-hover-plot",
-          figure("pairs_plot", "pairs",
-            hover = shiny::hoverOpts(ns("pairs_hover"), delay = 100, nullOutside = TRUE)),
-          shiny::uiOutput(ns("pairs_tooltip"))), zoom_controls("pairs")),
-      shiny::tabPanel("Component contributions", value = "scree", figure("scree", "scree"), zoom_controls("scree"),
-        shiny::tableOutput(ns("variance"))),
+        shiny::div(class = "pca-toolbar",
+          shiny::numericInput(ns("biplot_top_n"), "Top features to display", 15, min = 0, max = 100, step = 1),
+          shiny::selectizeInput(ns("biplot_features"), "Additional features", choices = character(), multiple = TRUE),
+          shiny::numericInput(ns("biplot_multiplier"), "Arrow multiplier", 1, min = 0, step = .1),
+          shiny::conditionalPanel("output.has_pathways", ns = ns,
+            shiny::selectInput(ns("biplot_feature_color"), "Color arrows by pathway", c("None" = ""))),
+          shiny::conditionalPanel("output.has_pathways && input.biplot_feature_color !== ''", ns = ns,
+            shiny::selectInput(ns("biplot_feature_mode"), "Arrow color type", c("Categorical" = "categorical", "Automatic" = "auto", "Continuous numeric" = "continuous")))),
+        plot_guide("biplot", "Points show samples. Read feature arrows against the top and right axes to see their direction and weight.",
+          shiny::checkboxInput(ns("biplot_labels"), "Label samples", FALSE)),
+        figure("biplot")),
+      shiny::tabPanel("Pairs", value = "pairs",
+        plot_guide("pairs", "Compare the same samples across component pairs. Drag inside a panel to focus on that pair."),
+        figure("pairs", "pairs_plot")),
+      shiny::tabPanel("Component contributions", value = "scree",
+        plot_guide("scree", "Bars show each component’s share of the total. The gold line shows the cumulative percentage."),
+        figure("scree"), shiny::tableOutput(ns("variance"))),
       shiny::tabPanel("Tables", value = "tables", shiny::h4("Sample scores and metadata"), table_output(ns("scores_table")),
         shiny::uiOutput(ns("loadings_heading")), table_output(ns("loadings_table")),
         shiny::h4("Features omitted from PCA"), table_output(ns("removed_table"))),
@@ -898,7 +951,6 @@ pca_ui <- function(id) {
         shiny::fluidRow(pca_palette_ui(ns("scores_palette"), "Scores"),
           pca_palette_ui(ns("loadings_palette"), "Loadings")))),
     shiny::uiOutput(ns("downloads")),
-    shiny::helpText("Prepared-data downloads are available directly. With processing enabled, commit a comparison workflow first. QC handling applies immediately to final tables, figures and reports. Blank inclusion follows the Input review checkbox. Included blanks participate in the fit in every QC mode. Prepared QCs require complete measurements and receive no imputation."),
     shiny::tags$details(shiny::tags$summary("PCA methods and interpretation"),
       shiny::p("PCA uses stats::prcomp, a singular value decomposition of the sample-by-feature matrix. It is a linear, exploratory decomposition; no normality assumption is required to compute it, and no hypothesis tests or confidence ellipses are added."),
       shiny::p("When selected, log2 precedes any centering or scaling. Unit-variance scaling divides by the feature sample standard deviation (SD); Pareto divides by the square root of that SD. Center-only subtracts means without rescaling. None — no centering or scaling preserves the selected values exactly. Pareto is a starting option, not a universal optimum; inspect sensitivity to scaling and imputation."),
@@ -978,7 +1030,7 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
     shiny::observeEvent(fit_state(), {
       state <- fit_state()
       if (is.null(state$fit)) {
-        shiny::updateNumericInput(session, "top_n", label = "Highlight / label top features on selected axes")
+        shiny::updateNumericInput(session, "top_n", label = "Top features to label")
         shiny::updateNumericInput(session, "biplot_top_n", label = "Top features to display")
         shiny::updateSelectizeInput(session, "biplot_features", label = "Additional features", choices = character(), selected = character(), server = TRUE)
         for (name in c("x", "y")) shiny::updateSelectInput(session, name, choices = character(), selected = character())
@@ -988,7 +1040,7 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
         return()
       }
       p <- state$fit; pcs <- pca_selectable_components(p)
-      shiny::updateNumericInput(session, "top_n", label = analysis_text("Highlight / label top lipids on selected axes", p))
+      shiny::updateNumericInput(session, "top_n", label = analysis_text("Top lipids to label", p))
       shiny::updateNumericInput(session, "biplot_top_n", label = analysis_text("Top lipids to display", p))
       feature_ids <- rownames(p$model$rotation)
       shiny::updateSelectizeInput(session, "biplot_features", label = analysis_text("Additional lipids", p),
@@ -1019,22 +1071,42 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
       choices <- stats::setNames(alternatives, vapply(alternatives, function(pc) pca_axis_label(p, pc), character(1)))
       shiny::updateSelectInput(session, "y", choices = choices, selected = y)
     }, ignoreNULL = TRUE)
+    component_count <- shiny::reactive({
+      p <- fit_state()$fit
+      if (is.null(p)) 0L else length(pca_selectable_components(p))
+    })
+    output$component_count <- component_count
+    output$has_pathways <- shiny::reactive(!is.null(pathways$annotation()))
+    for (id in c("component_count", "has_pathways"))
+      shiny::outputOptions(output, id, suspendWhenHidden = FALSE)
+
     output$status <- shiny::renderUI({
       state <- fit_state()
       if (!is.null(state$error)) return(shiny::div(class = "notice warn", state$error))
       s <- state$fit$settings
-      eligible <- length(pca_selectable_components(state$fit))
-      context <- paste(if (identical(s$processing_mode, "skip")) "Processing skipped:" else "Committed workflow:",
-        s$normalization, "|", s$transform, "|", if (s$scaling == "as_is") "No centering or scaling" else paste(s$scaling, "scaling"))
-      shiny::div(class = "notice", shiny::p(context), shiny::p(s$sample_scope),
-        if (!is.null(state$fit$qc_eligibility) && any(!state$fit$qc_eligibility$Eligible))
-          shiny::p(paste("Incomplete QCs excluded (no imputation):", paste(state$fit$qc_eligibility$Acquired_Sample_ID[!state$fit$qc_eligibility$Eligible], collapse = ", "))),
-        paste(s$study_samples, "study samples |", s$blank_samples %||% 0L, "blanks fitted |", s$fitted_qcs, "QCs fitted |",
-        s$excluded_qcs, "eligible QCs excluded |", s$fitted_features,
-        analysis_text("fitted lipids |", s), s$omitted_constant_features, "constant features omitted |", s$available_PCs, "nonzero PCs |", eligible, "PCs meet the 5% cutoff"),
-        if (s$eligible_qcs == 0L) shiny::p("No eligible QCs are available for this workflow."),
-        if (eligible == 1L) shiny::p("Only one PC meets the 5% cutoff. Scores and loadings are one-dimensional; biplot and pairs require two qualifying components."),
-        if (eligible == 0L) shiny::p("No PCs meet the 5% cutoff. Component contributions, tables and model downloads remain available."))
+      counts <- c(paste(s$study_samples, "study samples"),
+        if (s$blank_samples > 0) paste(s$blank_samples, "blanks fitted"),
+        if (!s$eligible_qcs) "No eligible QCs" else if (s$fitted_qcs)
+          paste(s$fitted_qcs, "QCs fitted") else paste(s$excluded_qcs, "QCs excluded"),
+        paste(s$fitted_features, analysis_terms(s)$features))
+      qc <- state$fit$qc_eligibility
+      shiny::tagList(
+        shiny::div(shiny::strong(if (s$processing_mode == "skip") "Prepared data" else "Committed workflow"),
+          " · ", pca_plot_context(state$fit, sep = " · ")),
+        shiny::div(class = "pca-counts", paste(counts, collapse = " · ")),
+        if (!is.null(qc) && any(!qc$Eligible)) shiny::div(class = "notice warn",
+          paste("Incomplete QCs excluded (no imputation):", paste(qc$Acquired_Sample_ID[!qc$Eligible], collapse = ", "))),
+        if (component_count() == 1L) shiny::div(class = "notice warn",
+          "Only one PC meets the 5% cutoff. Scores and loadings are one-dimensional. Biplot and Pairs require two qualifying components."),
+        if (component_count() == 0L) shiny::div(class = "notice warn",
+          "No PCs meet the 5% cutoff. Component contributions, tables and model downloads remain available."))
+    })
+    output$fit_details <- shiny::renderUI({
+      s <- fit_state()$fit$settings
+      if (is.null(s)) return(NULL)
+      shiny::p(s$sample_scope, shiny::br(),
+        paste(s$omitted_constant_features, "constant features omitted ·", s$available_PCs,
+          "nonzero PCs ·", component_count(), "PCs meet the 5% cutoff"))
     })
     axes <- shiny::reactive(pca_selected_axes(fit(), input$x, input$y))
     view <- shiny::reactive({
@@ -1050,6 +1122,10 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
         feature_mode = if (is.null(input$feature_mode)) "categorical" else input$feature_mode,
         feature_shape = pathway_field(pathways$annotation(), input$feature_shape))
     })
+    output$contribution <- shiny::renderText({
+      pca_contribution_label(fit_state()$fit, input$plot_tab %||% "scores", view(), zoom$pairs$facets)
+    })
+    shiny::outputOptions(output, "contribution", suspendWhenHidden = FALSE)
     biplot_view <- shiny::reactive(list(
       biplot_top_n = if (is.null(input$biplot_top_n)) 15L else input$biplot_top_n,
       biplot_features = intersect(input$biplot_features, rownames(fit()$model$rotation)),
@@ -1060,7 +1136,8 @@ pca_server <- function(id, current_result, base_result = NULL, plot_geometry = f
       biplot_feature_mode = if (is.null(input$biplot_feature_mode)) "categorical" else input$biplot_feature_mode))
     scores_palette <- pca_palette_server("scores_palette", shiny::reactive(view()$color),
       shiny::reactive(metadata_color_spec(fit()$metadata, view()$color, view()$mode)),
-      "Choose a field under Color scores by metadata.", field_label = pca_metadata_label)
+      "In Scores, select a metadata field under Color scores by.", field_label = pca_metadata_label,
+      default_palette = "Dark 2")
     loadings_palette <- pca_palette_server("loadings_palette", shiny::reactive(view()$feature_color),
       shiny::reactive(pathway_spec(pathways$annotation(), view()$feature_color, view()$feature_mode)),
       "In Loadings, choose a field under Color loadings by pathway. Upload pathway annotations to enable that selector.")

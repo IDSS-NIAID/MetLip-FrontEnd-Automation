@@ -5,11 +5,65 @@ comparison_theme <- function() ggplot2::theme_bw(base_size = 12) +
 empty_plot <- function(message) ggplot2::ggplot() +
   ggplot2::annotate("text", x = 0, y = 0, label = paste(strwrap(message, 65), collapse = "\n")) + ggplot2::theme_void()
 
+pca_pairs_tick_labels <- function(x) {
+  unit <- findInterval(abs(x), c(1e3, 1e6, 1e9, 1e12))
+  value <- sub("e-0+", "e-", sprintf("%.10g", x / 1000^unit))
+  paste0(value, c("", "k", "M", "B", "T")[unit + 1L])
+}
+
+# Adjacent free scales cannot check one another's labels for overlap. Reserve
+# both ends of each cell, then use up to three well-separated, round values.
+pca_pairs_breaks <- function(limits, cell_pt, font_pt) {
+  if (any(!is.finite(limits)) || diff(limits) <= 0) return(numeric())
+  ticks <- pretty(limits, n = 20L)
+  pos <- (ticks - limits[1]) / diff(limits) * cell_pt
+  # A conservative glyph width and a point of padding per side keep breaks
+  # deterministic across Shiny, PDF and report devices at the same dimensions.
+  labels <- pca_pairs_tick_labels(ticks)
+  width <- font_pt * (.6 * nchar(labels) - .2 * startsWith(labels, "-") + .3 * endsWith(labels, "M"))
+  half <- pmax(width, font_pt) / 2 + 1
+  keep <- which(pos >= half & pos + half <= cell_pt)
+  if (length(keep) < 2L) return(ticks[keep])
+  first <- min(keep)
+  last <- max(keep)
+  # Try equally spaced triples, preferring ones containing zero. On a small
+  # canvas prefer two outer ticks. A single nonzero label still shows scale.
+  step <- pmin(keep - first, last - keep)
+  left <- keep - step
+  right <- keep + step
+  fits <- left %in% keep & right %in% keep &
+    pos[left] + half[left] <= pos[keep] - half[keep] &
+    pos[keep] + half[keep] <= pos[right] - half[right]
+  if (any(fits)) {
+    zero <- ticks[left] == 0 | ticks[keep] == 0 | ticks[right] == 0
+    if (any(fits & zero)) fits <- fits & zero
+    i <- which.max(step * fits)
+    return(ticks[c(left[i], keep[i], right[i])])
+  }
+  if (pos[first] + half[first] <= pos[last] - half[last]) return(ticks[c(first, last)])
+  ticks[keep[which.max(abs(ticks[keep]))]]
+}
+
+pca_pairs_axes <- function(plot, size) {
+  n <- nlevels(plot$data$.column)
+  spacing <- 6
+  font <- 9
+  cell <- (size * 72 - (n - 1L) * spacing) / n
+  breaks <- function(limits) pca_pairs_breaks(limits, cell, font)
+  plot +
+    ggplot2::scale_x_continuous(breaks = breaks, labels = pca_pairs_tick_labels) +
+    ggplot2::scale_y_continuous(breaks = breaks, labels = pca_pairs_tick_labels) +
+    ggplot2::theme(panel.spacing = grid::unit(spacing, "pt"), axis.text = ggplot2::element_text(size = font))
+}
+
 # Use the same physical plotting area for every comparison diagnostic. Explicit
 # panel dimensions keep tick labels, captions and facet counts from resizing it.
 # Explicit dimensions also reproduce this layout inside an export's plot viewport.
 comparison_display_plot <- function(plot, device = grDevices::dev.size("in")) {
   size <- max(.5, min(device - c(1.2, 2.2)))
+  # Focusing one cell replaces the pairs facet with facet_null and restores
+  # full-size axes. The analytical scores and coordinate ranges are unchanged.
+  if (inherits(plot$facet, "PcaPairsFacet")) plot <- pca_pairs_axes(plot, size)
   if (!is.null(plot$coordinates$ratio)) {
     # Equal PCA units must remain equal on screen. Pad the shorter visible axis
     # (including a brushed window), without changing data or statistical input.

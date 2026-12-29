@@ -25,7 +25,7 @@ metlip_processing_ui <- function(id) {
   shiny::div(class = "app-header", shiny::h1(shiny::textOutput(ns("app_title"), inline = TRUE)),
     shiny::p("Review inputs, choose processing or adduct-only cleanup, and export your data."),
     shiny::span(class = "app-version", paste0("v", METLIP_PROCESSING_VERSION))),
-  shiny::uiOutput(ns("report_setup_status")),
+  shiny::uiOutput(ns("report_setup_status"), class = "report-setup-status"),
   htmltools::tagAppendAttributes(shiny::sidebarLayout(
     shiny::sidebarPanel(width = 3,
       shiny::h4("1. Select inputs"),
@@ -86,7 +86,7 @@ metlip_processing_ui <- function(id) {
       shiny::br(), shiny::br(), shiny::actionButton(ns("run"), "Run processing", class = "btn-primary", width = "100%"),
       shiny::helpText("Changing an input or processing setting clears the prior review and results.")),
     shiny::mainPanel(width = 9,
-      shiny::uiOutput(ns("status")),
+      shiny::uiOutput(ns("status"), class = "processing-status"),
       tabs(
         shiny::tabPanel("Input review", value = "review",
           shiny::conditionalPanel("input.processing_mode !== 'adduct_only'", ns = ns,

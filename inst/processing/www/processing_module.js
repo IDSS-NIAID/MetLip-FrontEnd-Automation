@@ -25,7 +25,9 @@
   function updateLayout(root) {
     var tab = activeTab(root);
     var wide = ownedElement(root, root.getAttribute("data-metlip-prefix") + "pca-wide");
-    var expanded = !!(tab && tab.getAttribute("data-value") === "pca" && wide && wide.checked);
+    var pcaActive = !!(tab && tab.getAttribute("data-value") === "pca");
+    root.classList.toggle("pca-active", pcaActive);
+    var expanded = !!(pcaActive && wide && wide.checked);
     if (root.classList.contains("pca-wide-layout") === expanded) return;
     root.classList.toggle("pca-wide-layout", expanded);
     resizePlots();

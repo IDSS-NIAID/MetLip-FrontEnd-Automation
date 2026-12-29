@@ -145,7 +145,7 @@ test_that("all PCA and comparison views reach PDF archives and the portable repo
     session$setInputs(loadings_brush_end = list(generation = zoom_generation$loadings,
       brush = list(xmin = -.2, xmax = .2, ymin = -.1, ymax = .1)))
     session$setInputs(`scores_palette-edit` = list(field = "Group", group = "Control",
-      palette = "ggsci / NPG / nrc", hex = "#4455AA"))
+      palette = "Dark 2", hex = "#4455AA"))
     captured$pca <- pca_snapshot()
     expect_setequal(names(captured$pca$plots), paste0("pca_", c("scores", "loadings", "biplot", "pairs", "scree")))
     expect_equal(captured$pca$zoom$loadings$xlim, c(-.2, .2))
@@ -169,6 +169,7 @@ test_that("all PCA and comparison views reach PDF archives and the portable repo
   expect_true(all(c(names(captured$pca$plots), "comparison_left", "comparison_right") %in% report$plots$key))
   expect_equal(report$pca$zoom, captured$pca$zoom)
   colors_setting <- function(settings) jsonlite::fromJSON(settings$Value[settings$Setting == "scores_colors"])
+  expect_identical(with(report$pca$plot_settings, Value[Setting == "scores_palette"]), "Dark 2")
   expect_identical(colors_setting(report$pca$plot_settings)$Control, "#4455AA")
   expect_equal(report$comparison_view$settings, captured$comparison$settings)
   for (key in report$plots$key) {
@@ -201,6 +202,7 @@ test_that("all PCA and comparison views reach PDF archives and the portable repo
   expect_lt(mean(abs(report_image - screen_image)), .02)
   write_pca_bundle(captured$pca$fit, file.path(directory, "pca"), snapshot = captured$pca, layouts = result$plot_layouts)
   settings <- utils::read.csv(file.path(directory, "pca", "tables", "PCA_plot_settings.csv"))
+  expect_identical(with(settings, Value[Setting == "scores_palette"]), "Dark 2")
   expect_identical(colors_setting(settings)$Control, "#4455AA")
   write_results_bundle(result, file.path(directory, "full"))
   for (key in names(captured$pca$plots)) {
@@ -296,15 +298,15 @@ test_that("sample and feature palettes follow matching PCA legends in both assay
         `pathways-file_0` = data.frame(name = "pathways.csv", datapath = path), `pathways-key` = "ID",
         feature_color = "Pathway", biplot_feature_color = "Pathway")
       nature <- "ggsci / NPG / nrc"
-      expect_identical(scores_palette$selected(), nature)
+      expect_identical(scores_palette$selected(), "Dark 2")
       expect_identical(loadings_palette$selected(), nature)
-      expect_identical(scores_palette$colors(), pca_palette_colors(nature, c("Control", "Treatment")))
+      expect_identical(scores_palette$colors(), pca_palette_colors("Dark 2", c("Control", "Treatment")))
       expect_identical(loadings_palette$colors(), pca_palette_colors(nature, c("A & B", "C")))
       expect_identical(names(scores_palette$colors()), c("Control", "Treatment"))
       expect_identical(names(loadings_palette$colors()), c("A & B", "C"))
       before <- fit()$scores
       session$setInputs(`scores_palette-edit` = list(field = "Group", group = "Control",
-        palette = nature, hex = "#012345"),
+        palette = "Dark 2", hex = "#012345"),
         `loadings_palette-edit` = list(field = "Pathway", group = "A & B",
           palette = nature, hex = "#ab34ef"))
       for (kind in c("scores", "pairs", "biplot"))
@@ -318,9 +320,15 @@ test_that("sample and feature palettes follow matching PCA legends in both assay
       expect_null(scores_palette$colors())
       expect_false(ggplot2::ggplot_build(make_plot("scores"))$plot$scales$get_scales("colour")$is_discrete())
       session$setInputs(color_mode = "categorical")
+      expect_identical(scores_palette$selected(), "Dark 2")
       expect_true("0" %in% names(scores_palette$colors()))
+      session$setInputs(`scores_palette-choose` = list(field = ".Imputed_fraction", palette = nature))
+      expect_identical(scores_palette$selected(), nature)
       session$setInputs(color = "Group")
+      expect_identical(scores_palette$selected(), "Dark 2")
       expect_identical(scores_palette$colors()[["Control"]], "#012345")
+      session$setInputs(color = ".Imputed_fraction")
+      expect_identical(scores_palette$selected(), nature)
       expect_identical(fit()$scores, before)
     })
   }

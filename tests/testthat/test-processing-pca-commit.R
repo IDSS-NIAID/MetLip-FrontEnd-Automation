@@ -159,3 +159,74 @@ test_that("PCA never fits the uncommitted baseline and clears revoked results", 
     expect_identical(fit_state()$fit$settings$scaling, "as_is")
   })
 })
+
+test_that("the PCA summary follows the displayed axes, pairs and QC membership", {
+  fixture <- pca_commit_fixture()
+  chosen <- candidate_result(run_comparison(fixture$processed), "tsn", "none", "pareto", "Reviewed.")
+  selected <- shiny::reactiveVal(chosen)
+  shiny::testServer(pca_server, args = list(current_result = selected), {
+    session$setInputs(plot_tab = "scores", qc_mode = "exclude")
+    expect_match(output$status$html, "Total sum", fixed = TRUE)
+    expect_match(output$status$html, "3 QCs excluded", fixed = TRUE)
+    expect_match(output$contribution, "PC1 + PC2 explain", fixed = TRUE)
+    session$setInputs(qc_mode = "include")
+    expect_match(output$status$html, "3 QCs fitted", fixed = TRUE)
+    expected <- sum(fit()$variance$Variance_percent[1:2])
+    expect_identical(output$contribution, sprintf("PC1 + PC2 explain %.1f%% of variance", expected))
+    session$setInputs(plot_tab = "tables")
+    expect_identical(output$contribution, "")
+    session$setInputs(plot_tab = "scores")
+    selected(prepared_selection(fixture$prepared))
+    session$flushReact()
+    expect_match(output$status$html, "Prepared data", fixed = TRUE)
+    expect_match(output$contribution, "PC1 accounts for", fixed = TRUE)
+    expect_match(output$contribution, "uncentered sum of squares", fixed = TRUE)
+    expect_match(output$status$html, "Only one PC", fixed = TRUE)
+    session$setInputs(plot_tab = "biplot")
+    expect_identical(output$contribution, "")
+    selected(NULL)
+    session$flushReact()
+    expect_identical(output$contribution, "")
+    expect_match(output$status$html, "rationale")
+  })
+})
+
+test_that("contributions sum unrounded, distinct displayed components only", {
+  p <- list(settings = list(center = TRUE), variance = data.frame(
+    PC = paste0("PC", 1:4), Variance_percent = c(55.96, 17.04, 8.86, 5.16)))
+  view <- list(x = "PC3", y = "PC1", pairs = c("PC1", "PC3", "PC4"))
+  for (tab in c("scores", "loadings", "biplot"))
+    expect_identical(pca_contribution_label(p, tab, view), "PC3 + PC1 explain 64.8% of variance")
+  expect_identical(pca_contribution_label(p, "pairs", view), "PC1 + PC3 + PC4 explain 70.0% of variance")
+  expect_identical(pca_contribution_label(p, "pairs", view, list(.column = "PC3", .row = "PC4")),
+    "PC3 + PC4 explain 14.0% of variance")
+  expect_identical(pca_contribution_label(p, "pairs", list(pairs = "PC1")), "")
+  expect_identical(pca_contribution_label(p, "scores", list(x = "", y = "")), "")
+})
+
+test_that("a fit with no selectable PCs keeps the warning and contributions table", {
+  values <- rbind(diag(21), -diag(21))
+  dimnames(values) <- list(paste0("S", 1:42), paste0("F", 1:21))
+  result <- list(normalized_long = matrix_long(values), settings = default_settings(),
+    selection = list(method = "none", transform = "none", scaling = "none"))
+  shiny::testServer(pca_server, args = list(current_result = function() result), {
+    session$setInputs(plot_tab = "scores")
+    expect_identical(component_count(), 0L)
+    expect_match(output$status$html, "No PCs meet the 5% cutoff", fixed = TRUE)
+    expect_identical(output$contribution, "")
+    session$setInputs(plot_tab = "scree")
+    expect_match(output$variance, "PC21", fixed = TRUE)
+  })
+})
+
+test_that("PCA keeps one set of controls, short guides and collapsed optional panels", {
+  skip_if_not_installed("xml2")
+  ui <- xml2::read_html(as.character(pca_ui("pca")))
+  expect_length(xml2::xml_find_all(ui, "//details[@open]"), 0L)
+  expect_length(xml2::xml_find_all(ui, "//details[@id='pca-pathways-panel']"), 1L)
+  expect_length(xml2::xml_find_all(ui, "//div[@class='pca-plot-guide']"), 5L)
+  for (id in c("qc_mode", "x", "y", "pairs", "color", "color_mode", "shape")) {
+    xpath <- sprintf("//div[contains(@class,'shiny-panel-conditional')]//select[@id='pca-%s']", id)
+    expect_length(xml2::xml_find_all(ui, xpath), 1L)
+  }
+})

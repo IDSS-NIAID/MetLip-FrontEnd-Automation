@@ -79,7 +79,8 @@ pca_palette_ui <- function(id, title) {
   shiny::column(6, shiny::h4(title), shiny::uiOutput(ns("controls")), shiny::uiOutput(ns("groups")))
 }
 
-pca_palette_server <- function(id, field, spec, no_field, field_label = identity) {
+pca_palette_server <- function(id, field, spec, no_field, field_label = identity,
+                               default_palette = pca_default_palette) {
   shiny::moduleServer(id, function(input, output, session) {
     palettes <- shiny::reactiveValues()
     overrides <- shiny::reactiveValues()
@@ -90,7 +91,7 @@ pca_palette_server <- function(id, field, spec, no_field, field_label = identity
       nzchar(field()) && !inherits(current, "error") && is.factor(current$values)
     })
     selected <- shiny::reactive({
-      if (active()) palettes[[field()]] %||% pca_default_palette
+      if (active()) palettes[[field()]] %||% default_palette
     })
     base_colors <- shiny::reactive({
       if (active()) pca_palette_colors(selected(), levels(mapping()$values))

@@ -1,10 +1,11 @@
-test_that("both comparison scaling menus list Z-scaling first and select it by default", {
+test_that("lipidomics starts with Pareto on the left and Z-scaling on the right", {
   ui <- htmltools::tagQuery(comparison_ui("compare"))
   choices <- c("Z-scaling (unit variance)" = "unit", "Pareto" = "pareto",
     "Center only" = "none", "None — no centering or scaling" = "as_is")
-  for (id in c("compare-left_scale", "compare-right_scale")) {
+  selections <- c("compare-left_scale" = "pareto", "compare-right_scale" = "unit")
+  for (id in names(selections)) {
     actual <- ui$find(paste0("#", id))$selectedTags()
-    expected <- shiny::selectInput(id, NULL, choices, selected = "unit")
+    expected <- shiny::selectInput(id, NULL, choices, selected = selections[[id]])
     expect_identical(as.character(actual),
       as.character(htmltools::tagQuery(expected)$find("select")$selectedTags()))
   }
@@ -29,8 +30,11 @@ test_that("data-type defaults require confirmation and commit the matching PCA w
     result$data_type <- result$settings$data_type <- data_type
     expected_scale <- if (data_type == "metabolomics") "unit" else "pareto"
     defaults <- comparison_defaults(data_type)
-    expect_identical(defaults$left_scale, "unit")
+    expect_identical(defaults$left_method, "tsn")
+    expect_identical(defaults$left_scale, expected_scale)
+    expect_identical(defaults$right_method, if (data_type == "lipidomics") "pqn" else "tsn")
     expect_identical(defaults$right_scale, "unit")
+    expect_identical(defaults$selected_method, "tsn")
     expect_identical(defaults$selected_scale, expected_scale)
     base <- shiny::reactiveVal(result)
     modal <- NULL

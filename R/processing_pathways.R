@@ -198,8 +198,8 @@ pathway_arrow_layer <- function(data) {
 
 pathway_ui <- function(id) {
   ns <- shiny::NS(id)
-  shiny::tags$details(id = ns("panel"), open = "open",
-    shiny::tags$summary("Optional pathway annotations — add after processing or loading prepared data"),
+  shiny::tags$details(id = ns("panel"),
+    shiny::tags$summary("Pathway annotations (optional)"),
     shiny::uiOutput(ns("upload")), shiny::uiOutput(ns("read_controls")), shiny::uiOutput(ns("key_control")),
     shiny::uiOutput(ns("status")),
     shiny::tags$details(shiny::tags$summary("Preview and matching audit"),

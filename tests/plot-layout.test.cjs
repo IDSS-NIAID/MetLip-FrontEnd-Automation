@@ -26,7 +26,10 @@ function $(arg) {
   return {on(events, fn) { events.split(' ').forEach(e => { handlers[e.split('.')[0]] = fn; }); }};
 }
 const Shiny = {setInputValue(name, value) { sent.push({name, value: JSON.parse(JSON.stringify(value))}); }};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../inst/processing/www/plot_layout.js'), 'utf8'), {
+// R installs the contents of inst/ directly under the package root.
+const root = path.join(__dirname, '..');
+const resources = fs.existsSync(path.join(root, 'inst')) ? path.join(root, 'inst') : root;
+vm.runInNewContext(fs.readFileSync(path.join(resources, 'processing/www/plot_layout.js'), 'utf8'), {
   document, $, Shiny, getComputedStyle: row => ({flexDirection: row.direction}),
   window: {Shiny, requestAnimationFrame: fn => queued.push(fn), addEventListener: (name, fn) => { handlers[name] = fn; }},
   ResizeObserver: class { constructor(fn) { handlers.observer = fn; } observe() {} }

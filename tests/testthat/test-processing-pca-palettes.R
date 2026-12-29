@@ -39,7 +39,7 @@ test_that("palette edits are scoped to the active field and whole-palette change
   })
 })
 
-test_that("the palette chooser starts with NPG (Nature) and retains Dark 2", {
+test_that("the shared palette catalog lists NPG (Nature) first and retains Dark 2", {
   catalog <- build_pca_palette_catalog("Ostracion_cubicus")
   testthat::local_mocked_bindings(pca_palette_catalog = function() catalog)
   expect_identical(unique(catalog$source), c("ggsci", "Default", "fishualize"))

@@ -97,6 +97,49 @@
   .metlip-processing .app-layout>[role=main] {float:none;width:100%;}
 }
 
+/* PCA opens only after a workflow is ready. Keep the space above the plot for
+   the current fit and any warnings, including report setup problems. */
+.metlip-processing.pca-active .app-header {display:flex;align-items:center;gap:12px;padding-bottom:10px;margin-bottom:12px;}
+.metlip-processing.pca-active .app-header h1 {margin:0;font-size:22px;}
+.metlip-processing.pca-active .app-header p,
+.metlip-processing.pca-active .report-setup-status>.help-block,
+.metlip-processing.pca-active .processing-status>.notice.info {display:none;}
+.metlip-processing .pca-summary {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:8px 16px;background:#edf6f8;border-left:4px solid #176d80;
+  padding:10px 14px;line-height:1.5;overflow-wrap:anywhere;
+}
+.metlip-processing .pca-summary .notice {margin:6px 0 0;padding:6px 10px;}
+.metlip-processing .pca-counts {color:#495f74;font-size:13px;}
+.metlip-processing .pca-contribution {font-weight:650;color:#105c6c;font-size:16px;}
+.metlip-processing .pca-options,
+.metlip-processing .pca-plot-guide {
+  display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;font-size:13px;
+}
+.metlip-processing .pca-options {margin:10px 0 14px;}
+.metlip-processing .pca-workspace summary {display:list-item;}
+.metlip-processing .pca-options>details {margin:0;min-width:0;}
+.metlip-processing .pca-options>details[open] {flex-basis:100%;}
+.metlip-processing .pca-options details[open]>summary {margin-bottom:10px;}
+.metlip-processing .pca-options>.shiny-input-container,
+.metlip-processing .pca-plot-guide>.shiny-input-container {width:auto;margin:0 0 0 auto;}
+.metlip-processing .pca-options>.shiny-input-container .checkbox,
+.metlip-processing .pca-plot-guide .checkbox {margin:0;}
+.metlip-processing .pca-workspace>.tabbable>.tab-content {padding:0;border:0;}
+.metlip-processing .pca-workspace .nav-tabs>li>a {padding:8px 12px;}
+.metlip-processing .pca-toolbar {display:flex;align-items:flex-end;flex-wrap:wrap;gap:0 12px;}
+.metlip-processing .pca-toolbar>.shiny-panel-conditional,
+.metlip-processing .pca-toolbar>.shiny-input-container {flex:1 1 148px;min-width:0;max-width:320px;}
+.metlip-processing .pca-toolbar>.pca-pairs-control {flex:2 1 300px;max-width:none;}
+.metlip-processing .pca-toolbar .shiny-input-container {margin:10px 0 0;}
+.metlip-processing .pca-toolbar .control-label {font-size:13px;margin-bottom:4px;}
+.metlip-processing .pca-toolbar .selectize-control {margin:0;}
+.metlip-processing .pca-plot-guide {margin:10px 0 6px;}
+.metlip-processing .pca-plot-guide p {flex:1 1 320px;color:#495f74;margin:0;line-height:1.45;}
+/* Leave room for the six-column grid on phones. Scroll the chart and its
+   tooltip together and keep the four matched figures the same size. */
+.metlip-processing .pca-plot-scroll {overflow-x:auto;}
+.metlip-processing .pca-plot-scroll>* {min-width:580px;}
 .metlip-processing .pca-palette-groups {
   max-height: 28rem;
   overflow-y: auto;
