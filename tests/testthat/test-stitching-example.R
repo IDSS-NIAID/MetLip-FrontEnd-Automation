@@ -77,7 +77,7 @@ test_that("bundled example skips uploads and supports assessment, exports and ro
     expect_identical(report_snapshot()$header$Selected_handle, input$manual_handle)
     exports <- stitch_export_tables(state$committed)
     expect_equal(nrow(exports$input_files), 6)
-    expect_equal(nrow(exports$excluded_unmatched_samples), 1)
+    expect_equal(nrow(state$committed$unmatched), 1)
     expect_equal(nrow(exports$sample_metadata), 81)
     expect_identical(state$committed$palette, "Dark 2")
     previous_assessment <- state$assessment

@@ -7,27 +7,11 @@ stitch_wide_table <- function(data) {
 
 stitch_export_tables <- function(r) {
   tables <- list(stitched_data = stitch_wide_table(r$final), sample_metadata = r$metadata,
-    acquisition_review = r$acquisitions, metadata_decisions = r$metadata_audit,
-    excluded_unmatched_samples = r$unmatched, input_files = r$provenance,
-    scaling_factors = r$final$factors, handle_ranking = r$ranking, handle_agreement = r$evidence,
-    overlap_decisions = data.frame(Compound = names(r$overrides), Preference = unname(r$overrides)))
-  for (i in seq_along(r$preprocessing)) {
-    z <- r$preprocessing[[i]]; prefix <- paste0("method_", i, "_")
-    tables[[paste0(prefix, "processing_audit")]] <- z$audit
-    tables[[paste0(prefix, "feature_selection")]] <- z$feature_audit
-    tables[[paste0(prefix, "cleanup_exclusions")]] <- z$cleanup_exclusions %||% data.frame(Compound = character(), Reason = character())
-    tables[[paste0(prefix, "removed_NA_metab_list")]] <- z$removed_na %||% data.frame(Compound = character())
-    tables[[paste0(prefix, "settings")]] <- report_setting_values(z$settings)
-    tables[[paste0(prefix, "within_method_factors")]] <- z$factors
-    tables[[paste0(prefix, "prepared_data")]] <- data.frame(Compound = rownames(z$x), z$x, check.names = FALSE)
-    tables[[paste0(prefix, "imputation_mask")]] <- data.frame(Compound = rownames(z$imputed), z$imputed, check.names = FALSE)
-  }
+    input_files = r$provenance, scaling_factors = r$final$factors)
   p <- r$final_pca
   if (is.null(p$error)) {
     tables$pca_scores <- data.frame(MLS = rownames(p$model$x), p$model$x, check.names = FALSE)
     tables$pca_loadings <- data.frame(p$features, p$model$rotation, check.names = FALSE)
-    tables$pca_analysis_matrix <- data.frame(MLS = rownames(p$analysis_matrix), p$analysis_matrix, check.names = FALSE)
-    tables$pca_excluded_constant_features <- p$excluded
     tables$pca_variance <- data.frame(PC = paste0("PC", seq_along(p$variance)), Percent = p$variance)
   }
   tables
@@ -133,40 +117,30 @@ stitch_write_qmd <- function(r, file, snapshot = NULL) {
 stitch_write_report_bundle <- function(r, directory) {
   dir.create(directory, recursive = TRUE, showWarnings = FALSE)
   tables <- stitch_export_tables(r)
-  table_dir <- file.path(directory, "tables"); dir.create(table_dir, showWarnings = FALSE)
-  for (name in names(tables)) utils::write.csv(tables[[name]], file.path(table_dir, paste0(name, ".csv")), row.names = FALSE, na = "")
+  for (name in names(tables)) utils::write.csv(tables[[name]], file.path(directory, paste0(name, ".csv")), row.names = FALSE, na = "")
   snapshot <- stitch_report_snapshot(r)
-  saveRDS(snapshot, file.path(directory, "report_data.rds"), version = 3)
-  saveRDS(r, file.path(directory, "committed_result.rds"), version = 3)
   stitch_write_qmd(r, file.path(directory, "report.qmd"), snapshot)
-  figures <- file.path(directory, "figures"); dir.create(figures, showWarnings = FALSE)
-  for (name in names(r$plots)) ggplot2::ggsave(file.path(figures, paste0(name, ".pdf")), r$plots[[name]], width = 9, height = 6)
-  helpers <- c("stitch_feature_class", "stitch_bind", "stitch_fit_pca", "stitch_agreement", "stitch_assess", "stitch_reference_total", "stitch_finalize")
-  dump(helpers, file = file.path(directory, "stitching_functions.R"), envir = environment(stitch_write_report_bundle))
-  writeLines(c(
-    '# Run from this bundle directory: Rscript replay.R',
-    'source("stitching_functions.R")',
-    'r <- readRDS("committed_result.rds")',
-    'a <- r$preprocessing[[1]]; b <- r$preprocessing[[2]]',
-    'if (r$route == "handle") {',
-    '  assessment <- stitch_assess(a, b, r$classes, r$transform, r$scaling)',
-    '  data <- assessment$candidates[[r$handle]]$data',
-    '} else {',
-    '  assessment <- stitch_reference_total(a, b, r$transform, r$scaling)',
-    '  data <- assessment$data',
-    '}',
-    'final <- stitch_finalize(data, assessment$shared, r$overlap, r$overrides)',
-    'stopifnot(isTRUE(all.equal(final$x, r$final$x)))',
-    'saveRDS(list(assessment = assessment, final = final), "replayed_result.rds")',
-    'message("Stitching reproduced from the committed prepared matrices.")'
-  ), file.path(directory, "replay.R"))
   writeLines(c("Omics stitching report bundle", "",
-    "report.qmd is standalone: compact PCA plotting data, selected parameters and plotting helpers are embedded; measurement and audit tables are not displayed.",
-    "Render with: quarto render report.qmd (requires jsonlite, htmltools, knitr, rmarkdown, ggplot2, GGally, plotly and rlang).",
-    "committed_result.rds retains prepared matrices, masks, settings, factors, PCA and decisions.",
-    "tables/ contains full numerical exports. figures/ contains PDF figures.",
-    "Run Rscript replay.R from this folder to reproduce stitching from the prepared matrices.",
-    "The original uploaded files are identified by filename and checksum, and are not copied into this bundle.",
+    "CSV results",
+    "stitched_data.csv - final stitched measurements after the selected overlap decisions; rows are metabolites, sample columns are submitted sample IDs (MLS). Compound and Method identify each row.",
+    "pca_scores.csv - sample coordinates for every fitted principal component, identified by MLS.",
+    "pca_loadings.csv - feature coefficients for every fitted principal component; Compound and Method identify the measurements.",
+    "pca_variance.csv - percentage of variance explained by each fitted principal component.",
+    "The three PCA CSVs describe the final stitched data after overlap resolution, using the saved PCA transformation and scaling. Constant features are omitted from the PCA fit.",
+    if (!is.null(r$final_pca$error)) paste("PCA CSVs are unavailable:", r$final_pca$error), "",
+    "Supporting CSVs",
+    "sample_metadata.csv - reviewed sample attributes, linked to stitched-data columns and PCA scores by MLS.",
+    "scaling_factors.csv - per-sample stitching multipliers. Handle-ratio stitching scales the second method; reference-total stitching applies the same multiplier to both methods. Prior within-method normalization is separate.",
+    "input_files.csv - source filenames and checksums identifying the inputs. Original uploaded files are not included.", "",
+    "report.qmd - editable, standalone report",
+    "Render with: quarto render report.qmd",
+    "Requires Quarto, R, and the R packages jsonlite, htmltools, knitr, rmarkdown, ggplot2, GGally, plotly and rlang.",
+    "The QMD recreates the HTML report and its plots from embedded PCA plotting data, selected settings and plotting helpers.",
+    "It does not rerun preprocessing or stitching, refit PCA, or check that the stitched matrix can be reproduced.",
+    "The QMD does not read any other bundle file and needs no replay script or RDS snapshot.",
+    "You can edit the QMD text, styling or plotting code and render it again. Full measurement and audit tables are not displayed in the report.", "",
+    "This compact bundle contains results and the report source. Replay scripts, RDS snapshots, intermediate matrices, detailed audit exports and separate PDF figures are not included.", "",
+    "Interpretation notes",
     "Handle PCA plots and ranking retain both method measurements before overlap resolution; final numerical exports reflect the selected overlap policy.",
     "Reference total-sum factors use reviewed matched study samples and retained reference features only."),
     file.path(directory, "README.txt"))

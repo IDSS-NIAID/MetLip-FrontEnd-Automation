@@ -261,10 +261,6 @@ test_that("Stitching embeds supplied all-missing and adduct cleanup without chan
   expect_false("Zeros+H" %in% result$cleanup_exclusions$Compound)
   expect_true("Zeros" %in% result$feature_audit$Feature)
   expect_equal(result$audit$Features[result$audit$Stage == "All-missing features removed"], 3)
-  tables <- stitch_export_tables(list(final = stitch_bind(result, result, rep(1, 3)),
-    overrides = character(), preprocessing = list(result), final_pca = list(error = "Not requested")))
-  expect_identical(tables$method_1_removed_NA_metab_list, result$removed_na)
-  expect_identical(tables$method_1_cleanup_exclusions, result$cleanup_exclusions)
   # Structural import coercion still applies, while prepared-mode feature values
   # and names (including standards and all-missing rows) remain untouched.
   supplied <- stitch_preprocess(review, metadata$MLS, list(prepared = TRUE))

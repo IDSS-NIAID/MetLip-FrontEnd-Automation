@@ -209,7 +209,7 @@ test_that("metadata-free PCA coloring stays uniform and constants remain exporte
   expect_error(stitch_fit_pca(d), "complete finite")
 })
 
-test_that("report bundle embeds a portable snapshot and replays the selected stitch", {
+test_that("compact report bundle preserves final numerical results and a standalone report", {
   skip_if_not_installed("jsonlite")
   expect_true(file.exists(metlip_stitching_resource("reports", "stitching_report.qmd")))
   a <- stitch_test_prepared("TBL"); b <- stitch_test_prepared("LM", .2)
@@ -227,22 +227,43 @@ test_that("report bundle embeds a portable snapshot and replays the selected sti
   r$plots <- stitch_pca_plots(r$final_pca, r$metadata)
   folder <- tempfile(); dir.create(folder); on.exit(unlink(folder, recursive = TRUE))
   stitch_write_report_bundle(r, folder)
-  snapshot <- readRDS(file.path(folder, "report_data.rds"))
+  expect_setequal(list.files(folder, recursive = TRUE), c("README.txt", "report.qmd",
+    "stitched_data.csv", "sample_metadata.csv", "input_files.csv", "scaling_factors.csv",
+    "pca_scores.csv", "pca_loadings.csv", "pca_variance.csv"))
+  snapshot <- stitch_report_snapshot(r)
   expect_identical(snapshot$review_notes, r$rationale)
-  expect_identical(readRDS(file.path(folder, "committed_result.rds"))$rationale, r$rationale)
   expect_false("tables" %in% names(snapshot))
   expect_false("figures" %in% names(snapshot))
   expect_false(any(c("Feature_ID", "Dataset") %in% names(stitch_wide_table(r$final))))
   expect_identical(snapshot$methods$preprocessing[[2]][2], "Bypassed (prepared input)")
   expect_identical(snapshot$header$Selected_handle, "Reference-total scaling")
-  exported_metadata <- utils::read.csv(file.path(folder, "tables", "sample_metadata.csv"), check.names = FALSE)
+  exported_metadata <- utils::read.csv(file.path(folder, "sample_metadata.csv"), check.names = FALSE)
   expect_identical(exported_metadata, r$metadata)
+  read_csv <- function(name) utils::read.csv(file.path(folder, paste0(name, ".csv")), check.names = FALSE)
+  expect_equal(read_csv("stitched_data"), stitch_wide_table(r$final))
+  scores <- read_csv("pca_scores")
+  expect_identical(scores$MLS, colnames(r$final$x))
+  expect_equal(as.matrix(scores[-1]), unname(r$final_pca$model$x), ignore_attr = TRUE)
+  loadings <- read_csv("pca_loadings")
+  expect_identical(loadings$Compound, r$final_pca$features$Compound)
+  expect_identical(loadings$Method, r$final_pca$features$Method)
+  expect_equal(as.matrix(loadings[colnames(r$final_pca$model$rotation)]),
+    unname(r$final_pca$model$rotation), ignore_attr = TRUE)
+  expect_equal(read_csv("pca_variance")$Percent, r$final_pca$variance)
+  expect_equal(sum(read_csv("pca_variance")$Percent), 100)
+  expect_equal(read_csv("scaling_factors"), r$final$factors)
   source <- readLines(file.path(folder, "report.qmd"))
   expect_true(any(grepl("unserialize", source)))
   expect_false(any(grepl("# EMBEDDED_STITCHING_SNAPSHOT", source)))
-  expect_true(file.exists(file.path(folder, "tables", "scaling_factors.csv")))
-  withr::with_dir(folder, sys.source("replay.R", envir = new.env(parent = globalenv())))
-  expect_true(file.exists(file.path(folder, "replayed_result.rds")))
+  # The numerical exports remain available even when final PCA cannot be fitted.
+  no_pca <- r; no_pca$final_pca <- list(error = "PCA needs at least two varying features.")
+  no_pca_folder <- tempfile(); dir.create(no_pca_folder)
+  on.exit(unlink(no_pca_folder, recursive = TRUE), add = TRUE)
+  stitch_write_report_bundle(no_pca, no_pca_folder)
+  expect_setequal(list.files(no_pca_folder), c("README.txt", "report.qmd", "stitched_data.csv",
+    "sample_metadata.csv", "input_files.csv", "scaling_factors.csv"))
+  expect_match(paste(readLines(file.path(no_pca_folder, "README.txt")), collapse = "\n"),
+    "PCA CSVs are unavailable: PCA needs at least two varying features.", fixed = TRUE)
   destination <- Sys.getenv("METLIP_STITCHING_TEST_REPORT", unset = "")
   if (nzchar(destination)) {
     dir.create(destination, recursive = TRUE, showWarnings = FALSE)

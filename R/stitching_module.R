@@ -194,7 +194,7 @@ stitching_ui <- function(id) {
             shiny::uiOutput(ns("committed_status")),
             shiny::div(class = "download-row", shiny::downloadButton(ns("csv"), "Final CSV"),
               shiny::downloadButton(ns("html"), "HTML report", class = "stitch-report-download"),
-              shiny::downloadButton(ns("bundle"), "Reproducible report bundle")),
+              shiny::downloadButton(ns("bundle"), "Results & report bundle")),
             shiny::div(id = ns("report_busy"), class = "stitch-report-thinking", hidden = NA, role = "status", `aria-live` = "polite",
               stitch_ion_orbit(), " Preparing Quarto report…"),
             shiny::uiOutput(ns("report_setup"))),
