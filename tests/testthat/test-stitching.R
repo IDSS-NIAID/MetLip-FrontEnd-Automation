@@ -227,19 +227,21 @@ test_that("compact report bundle preserves final numerical results and a standal
   r$plots <- stitch_pca_plots(r$final_pca, r$metadata)
   folder <- tempfile(); dir.create(folder); on.exit(unlink(folder, recursive = TRUE))
   stitch_write_report_bundle(r, folder)
-  expect_setequal(list.files(folder, recursive = TRUE), c("README.txt", "report.qmd",
-    "stitched_data.csv", "sample_metadata.csv", "input_files.csv", "scaling_factors.csv",
-    "pca_scores.csv", "pca_loadings.csv", "pca_variance.csv"))
   snapshot <- stitch_report_snapshot(r)
+  image_names <- if (length(snapshot$views[[1]]$pcs) >= 2L) paste0("images/01_final_selected_result_",
+    c("pairs_scores", "pairs_loadings", "2d_scores", "2d_loadings"), ".jpg") else character()
+  expect_setequal(list.files(folder, recursive = TRUE), c("README.txt", "report.qmd", image_names,
+    paste0("data/", c("stitched_data.csv", "sample_metadata.csv", "input_files.csv", "scaling_factors.csv",
+      "pca_scores.csv", "pca_loadings.csv", "pca_variance.csv"))))
   expect_identical(snapshot$review_notes, r$rationale)
   expect_false("tables" %in% names(snapshot))
   expect_false("figures" %in% names(snapshot))
   expect_false(any(c("Feature_ID", "Dataset") %in% names(stitch_wide_table(r$final))))
   expect_identical(snapshot$methods$preprocessing[[2]][2], "Bypassed (prepared input)")
   expect_identical(snapshot$header$Selected_handle, "Reference-total scaling")
-  exported_metadata <- utils::read.csv(file.path(folder, "sample_metadata.csv"), check.names = FALSE)
+  exported_metadata <- utils::read.csv(file.path(folder, "data", "sample_metadata.csv"), check.names = FALSE)
   expect_identical(exported_metadata, r$metadata)
-  read_csv <- function(name) utils::read.csv(file.path(folder, paste0(name, ".csv")), check.names = FALSE)
+  read_csv <- function(name) utils::read.csv(file.path(folder, "data", paste0(name, ".csv")), check.names = FALSE)
   expect_equal(read_csv("stitched_data"), stitch_wide_table(r$final))
   scores <- read_csv("pca_scores")
   expect_identical(scores$MLS, colnames(r$final$x))
@@ -260,8 +262,9 @@ test_that("compact report bundle preserves final numerical results and a standal
   no_pca_folder <- tempfile(); dir.create(no_pca_folder)
   on.exit(unlink(no_pca_folder, recursive = TRUE), add = TRUE)
   stitch_write_report_bundle(no_pca, no_pca_folder)
-  expect_setequal(list.files(no_pca_folder), c("README.txt", "report.qmd", "stitched_data.csv",
-    "sample_metadata.csv", "input_files.csv", "scaling_factors.csv"))
+  expect_setequal(list.files(no_pca_folder, recursive = TRUE), c("README.txt", "report.qmd",
+    paste0("data/", c("stitched_data.csv", "sample_metadata.csv", "input_files.csv", "scaling_factors.csv"))))
+  expect_true(dir.exists(file.path(no_pca_folder, "images")))
   expect_match(paste(readLines(file.path(no_pca_folder, "README.txt")), collapse = "\n"),
     "PCA CSVs are unavailable: PCA needs at least two varying features.", fixed = TRUE)
   destination <- Sys.getenv("METLIP_STITCHING_TEST_REPORT", unset = "")

@@ -92,6 +92,38 @@ test_that("report selection retains candidate measurements and emits PCA plots",
   }
 })
 
+test_that("report images include every ranked view with scores and loadings at 300 dpi", {
+  f <- stitch_view_fixture()
+  settings <- list(metadata = f$metadata, color = "Group", shape = "Group", palette = "Dark 2",
+    axes = c("PC3", "PC1"))
+  views <- lapply(seq_len(3), function(i) stitch_report_view(f$pca, settings, paste0("Rank ", i, ": H/", i)))
+  # Invalid and low-dimensional views should be explained rather than plotted.
+  views <- c(views, list(list(label = "Failed fit", error = "PCA unavailable"),
+    list(label = "One PC", pcs = "PC1")))
+  folder <- tempfile(); dir.create(folder)
+  on.exit(unlink(folder, recursive = TRUE), add = TRUE)
+  notes <- stitch_write_report_images(list(views = views), folder)
+  expected <- unlist(lapply(seq_len(3), function(i) paste0(sprintf("%02d_rank_%d_h_%d_", i, i, i),
+    c("pairs_scores", "pairs_loadings", "2d_scores", "2d_loadings"), ".jpg")))
+  expect_setequal(list.files(folder), expected)
+  expect_length(notes, 5)
+  expect_match(notes[4], "Failed fit: images unavailable - PCA unavailable", fixed = TRUE)
+  expect_match(notes[5], "At least two PCs contributing 5% each are required.", fixed = TRUE)
+  for (name in expected) {
+    path <- file.path(folder, name)
+    expect_gt(file.info(path)$size, 0)
+    header <- readBin(path, "raw", n = 1024)
+    expect_identical(as.integer(header[1:2]), c(255L, 216L))
+    jfif <- grepRaw(charToRaw("JFIF"), header, fixed = TRUE)[1]
+    expect_false(is.na(jfif))
+    if (is.na(jfif)) next
+    # JFIF density unit 1 is dots per inch, followed by two big-endian densities.
+    expect_identical(as.integer(header[jfif + 7L]), 1L)
+    density <- as.integer(header[jfif + 8:11])
+    expect_identical(c(256L * density[1] + density[2], 256L * density[3] + density[4]), c(300L, 300L))
+  }
+})
+
 test_that("GGally score/loading pairs and 2D plots respect PC eligibility and method colors", {
   f <- stitch_view_fixture()
   scores <- stitch_pca_pairs(f$pca, f$metadata, "scores")

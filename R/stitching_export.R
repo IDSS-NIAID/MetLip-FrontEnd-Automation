@@ -114,24 +114,65 @@ stitch_write_qmd <- function(r, file, snapshot = NULL) {
   invisible(file)
 }
 
+stitch_write_report_images <- function(snapshot, directory) {
+  dir.create(directory, recursive = TRUE, showWarnings = FALSE)
+  helpers <- new.env(parent = environment(stitch_write_report_images))
+  sys.source(metlip_stitching_resource("reports", "stitching_visuals.R"), envir = helpers)
+  notes <- character()
+  for (i in seq_along(snapshot$views)) {
+    view <- snapshot$views[[i]]
+    if (!is.null(view$error) || length(view$pcs) < 2L) {
+      notes <- c(notes, paste0(view$label, ": images unavailable - ",
+        view$error %||% "At least two PCs contributing 5% each are required."))
+      next
+    }
+    label <- gsub("^_+|_+$", "", gsub("[^a-z0-9]+", "_", tolower(view$label)))
+    prefix <- sprintf("%02d_%s", i, substr(label, 1L, 80L))
+    size <- max(7, length(view$pcs) * 1.7)
+    save_image <- function(plot, suffix, width, height) {
+      ggplot2::ggsave(file.path(directory, paste0(prefix, "_", suffix, ".jpg")), plot,
+        # Preserve JPEG resolution metadata even when ragg is installed.
+        device = grDevices::jpeg, width = width, height = height, units = "in", dpi = 300,
+        quality = 95, bg = "white")
+    }
+    for (type in c("scores", "loadings")) {
+      save_image(helpers$report_pairs(view, type), paste0("pairs_", type), size, size)
+      save_image(helpers$report_two(view, type), paste0("2d_", type), 9, 6)
+    }
+    notes <- c(notes, paste0(prefix, "_*: ", view$label))
+  }
+  notes
+}
+
 stitch_write_report_bundle <- function(r, directory) {
   dir.create(directory, recursive = TRUE, showWarnings = FALSE)
+  data_dir <- file.path(directory, "data"); dir.create(data_dir, showWarnings = FALSE)
   tables <- stitch_export_tables(r)
-  for (name in names(tables)) utils::write.csv(tables[[name]], file.path(directory, paste0(name, ".csv")), row.names = FALSE, na = "")
+  for (name in names(tables)) utils::write.csv(tables[[name]], file.path(data_dir, paste0(name, ".csv")), row.names = FALSE, na = "")
   snapshot <- stitch_report_snapshot(r)
   stitch_write_qmd(r, file.path(directory, "report.qmd"), snapshot)
+  image_notes <- stitch_write_report_images(snapshot, file.path(directory, "images"))
   writeLines(c("Omics stitching report bundle", "",
-    "CSV results",
+    "Folder guide",
+    "data/ contains the CSV results and supporting data described below.",
+    "images/ contains 300 dpi JPEG images of all available report-view pairs and 2D PCA plots, with separate scores and loadings images.",
+    "report.qmd and README.txt are at the bundle root.", "",
+    "CSV results (data/)",
     "stitched_data.csv - final stitched measurements after the selected overlap decisions; rows are metabolites, sample columns are submitted sample IDs (MLS). Compound and Method identify each row.",
     "pca_scores.csv - sample coordinates for every fitted principal component, identified by MLS.",
     "pca_loadings.csv - feature coefficients for every fitted principal component; Compound and Method identify the measurements.",
     "pca_variance.csv - percentage of variance explained by each fitted principal component.",
     "The three PCA CSVs describe the final stitched data after overlap resolution, using the saved PCA transformation and scaling. Constant features are omitted from the PCA fit.",
     if (!is.null(r$final_pca$error)) paste("PCA CSVs are unavailable:", r$final_pca$error), "",
-    "Supporting CSVs",
+    "Supporting CSVs (data/)",
     "sample_metadata.csv - reviewed sample attributes, linked to stitched-data columns and PCA scores by MLS.",
     "scaling_factors.csv - per-sample stitching multipliers. Handle-ratio stitching scales the second method; reference-total stitching applies the same multiplier to both methods. Prior within-method normalization is separate.",
     "input_files.csv - source filenames and checksums identifying the inputs. Original uploaded files are not included.", "",
+    "JPEG images (images/)",
+    "Each available report view has four images: pairs_scores, pairs_loadings, 2d_scores and 2d_loadings. Filenames identify the view and plot type.",
+    "Images use the report's PC selection, colors and sample shapes where applicable. Pairs include all PCs explaining at least 5% each; 2D plots use the saved report axes.",
+    "Pairs images are at least 7 x 7 inches, growing with the number of PCs. 2D images are 9 x 6 inches. All are JPEG at 300 dpi with a white background.",
+    image_notes, "",
     "report.qmd - editable, standalone report",
     "Render with: quarto render report.qmd",
     "Requires Quarto, R, and the R packages jsonlite, htmltools, knitr, rmarkdown, ggplot2, GGally, plotly and rlang.",

@@ -194,9 +194,9 @@ stitching_ui <- function(id) {
             shiny::uiOutput(ns("committed_status")),
             shiny::div(class = "download-row", shiny::downloadButton(ns("csv"), "Final CSV"),
               shiny::downloadButton(ns("html"), "HTML report", class = "stitch-report-download"),
-              shiny::downloadButton(ns("bundle"), "Results & report bundle")),
+              shiny::downloadButton(ns("bundle"), "Results & report bundle", class = "stitch-report-download")),
             shiny::div(id = ns("report_busy"), class = "stitch-report-thinking", hidden = NA, role = "status", `aria-live` = "polite",
-              stitch_ion_orbit(), " Preparing Quarto report…"),
+              stitch_ion_orbit(), " Preparing download…"),
             shiny::uiOutput(ns("report_setup"))),
           shiny::tabPanel("Methods & help", value = "help",
             shiny::h3("How Omics Stitching works"),
@@ -827,11 +827,11 @@ stitching_server <- function(id) {
     })
     output$html <- shiny::downloadHandler(filename = function() "stitching_report.html", content = function(file)
       report_download(writeBin(html_report(), file)))
-    output$bundle <- shiny::downloadHandler(filename = function() "stitching_report_bundle.zip", content = function(file) {
+    output$bundle <- shiny::downloadHandler(filename = function() "stitching_report_bundle.zip", content = function(file) report_download({
       r <- committed(); folder <- tempfile("stitch-bundle-"); dir.create(folder)
       on.exit(unlink(folder, recursive = TRUE), add = TRUE)
       stitch_write_report_bundle(r, folder); write_zip_bundle(file, folder)
-    })
+    }))
     list(review = shiny::reactive(state$review), ready = shiny::reactive(state$ready),
       prepared = shiny::reactive(state$prepared), assessment = shiny::reactive(state$assessment), result = shiny::reactive(state$committed))
   })
